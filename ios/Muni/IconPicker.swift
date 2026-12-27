@@ -49,7 +49,7 @@ struct IconPicker: View {
             }
         }
         .padding(24)
-        .presentationDetents([.height(170)])
+        .presentationDetents([.height(140)])
         .presentationDragIndicator(.visible)
     }
 

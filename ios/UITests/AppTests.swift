@@ -39,7 +39,7 @@ class AppTests: XCTestCase {
     func press(_ control: String) {
         tap(0.5)
         let button = app.buttons[control]
-        XCTAssertTrue(button.waitForExistence(timeout: 30), "no \(control)")
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "no \(control): \(page.value ?? "no page")")
         button.tap()
     }
 

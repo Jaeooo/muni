@@ -104,7 +104,13 @@ struct BookPage: UIViewRepresentable {
             guard let view else { return }
             let point = tap.location(in: view)
             let (x, y) = (point.x / view.bounds.width, point.y / view.bounds.height)
+            #if DEBUG
+            reader.check += "tap "
+            #endif
             call("return muni.isTaken(x, y)", ["x": point.x, "y": point.y]) { [reader] result in
+                #if DEBUG
+                reader.check += "answer \(result) "
+                #endif
                 if case .success(let taken) = result, taken as? Bool == true { return }
                 reader.tap(x: x, y: y)
             }

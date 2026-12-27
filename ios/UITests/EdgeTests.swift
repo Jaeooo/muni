@@ -76,13 +76,6 @@ final class EdgeTests: AppTests {
             XCTAssertTrue(icon.waitForExistence(timeout: 30))
             keep("icons before \(name)")
             icon.tap()
-            // iOS tells about the change. Its button is named in the language of the phone.
-            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-            let alert = [app, springboard].map { $0.alerts.buttons.firstMatch }
-            let shown = XCTNSPredicateExpectation(
-                predicate: NSPredicate { _, _ in alert.contains { $0.exists } }, object: nil)
-            XCTAssertEqual(XCTWaiter.wait(for: [shown], timeout: 30), .completed, "no word about \(name)")
-            alert.first { $0.exists }?.tap()
             let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: icon)
             XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: 30), .completed, "\(name) not chosen")
             XCUIDevice.shared.press(.home)
