@@ -127,10 +127,8 @@ struct BookPage: UIViewRepresentable {
                     }
                     shown = style
                     restyle(self.style)
-                case .failure(let error):
-                    let words = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
-                    reader.problem = words?.contains("locked") == true
-                        ? "암호가 걸린 파일은 아직 열 수 없어요" : "파일을 열지 못했어요"
+                case .failure:
+                    reader.problem = "파일을 열지 못했어요"
                 }
             }
         }

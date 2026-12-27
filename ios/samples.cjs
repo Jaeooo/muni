@@ -62,35 +62,6 @@ async function epub(chapters, paragraphs) {
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
 
-async function docx() {
-  const zip = new JSZip()
-  const w = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-  const p = (text, style) =>
-    `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}<w:r><w:t>${text}</w:t></w:r></w:p>`
-  zip.file(
-    '[Content_Types].xml',
-    '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'
-  )
-  zip.file(
-    '_rels/.rels',
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'
-  )
-  zip.file(
-    'word/styles.xml',
-    `<w:styles ${w}><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/></w:style></w:styles>`
-  )
-  zip.file(
-    'word/_rels/document.xml.rels',
-    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="r1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
-  )
-  const body = Array.from({ length: 20 }, (_, n) => p(paragraph(n))).join('')
-  zip.file(
-    'word/document.xml',
-    `<w:document ${w}><w:body>${p('워드 문서', 'Heading1')}${body}</w:body></w:document>`
-  )
-  return zip.generateAsync({ type: 'nodebuffer' })
-}
-
 const markdown = `# 읽기 좋은 문서
 
 ${paragraph(1)}
@@ -128,7 +99,6 @@ async function write(folder) {
     '짧은 메모.txt',
     Array.from({ length: 60 }, (_, n) => `${n + 1}. ${SENTENCES[n % 5]}`).join('\n')
   )
-  put('워드 문서.docx', await docx())
   put('알파.pdf', pdf(5))
 }
 

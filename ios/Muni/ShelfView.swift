@@ -38,7 +38,7 @@ struct ShelfView: View {
                     ContentUnavailableView {
                         Label("아직 파일이 없어요", systemImage: "doc.text")
                     } description: {
-                        Text("EPUB, PDF, Markdown, TXT, Word 파일을 읽을 수 있어요.")
+                        Text("PDF, EPUB, Markdown, TXT 파일을 읽을 수 있어요.")
                     } actions: {
                         Button("파일 가져오기") { choosing = true }.buttonStyle(.bordered)
                     }

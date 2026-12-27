@@ -54,7 +54,6 @@ targets:
               - com.adobe.pdf
               - net.daringfireball.markdown
               - public.plain-text
-              - org.openxmlformats.wordprocessingml.document
         UTImportedTypeDeclarations:
           - UTTypeIdentifier: net.daringfireball.markdown
             UTTypeDescription: Markdown

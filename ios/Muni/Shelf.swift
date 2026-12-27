@@ -16,7 +16,7 @@ struct Book: Identifiable, Hashable {
 /// the reader was in each is kept beside them.
 @Observable
 final class Shelf {
-    static let kinds: Set<String> = ["epub", "pdf", "md", "markdown", "txt", "docx"]
+    static let kinds: Set<String> = ["epub", "pdf", "md", "markdown", "txt"]
 
     private(set) var books: [Book] = []
     /// How each book begins, once it has been opened: `text`, or `picture` as a data URL.

@@ -6,7 +6,7 @@ const esbuild = require('esbuild')
 const here = (file) => path.join(__dirname, '..', file)
 /** Kinds that the iOS app does not open: their libraries stay out. */
 const LEFT_OUT =
-  /^(xlsx|(node:)?crypto|reamkit|odf-kit\/.*|officecrypto-tool|@file-viewer\/ppt.*|\.\/(hwp|pictures|document-pages))$|\?url$/
+  /^(xlsx|mammoth|(node:)?crypto|reamkit|odf-kit\/.*|officecrypto-tool|@file-viewer\/ppt.*|\.\/(hwp|pictures|document-pages))$|\?url$/
 
 const plugin = {
   name: 'muni-ios',

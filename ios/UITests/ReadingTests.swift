@@ -53,7 +53,7 @@ final class ReadingTests: XCTestCase {
     func testOtherKinds() {
         app.launchArguments += ["-theme", "dark"]
         app.launch()
-        for name in ["읽기 좋은 문서", "짧은 메모", "워드 문서", "알파"] {
+        for name in ["읽기 좋은 문서", "짧은 메모", "알파"] {
             open(name)
             wait(for: "1 / ")
             keep(name)

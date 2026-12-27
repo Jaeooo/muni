@@ -179,15 +179,7 @@ async function main() {
   await open('짧은 메모.txt')
   assert.ok(place.pages > 1)
 
-  assert.deepEqual(
-    (await open('워드 문서.docx')).map((e) => e.title),
-    ['워드 문서']
-  )
-  assert.ok(place.pages > 1)
-  checked += await whole()
   console.log(`${checked} lines, none cut`)
-  writeFileSync(join(samples, 'locked.docx'), Buffer.from('d0cf11e0a1b11ae1', 'hex'))
-  await assert.rejects(open('locked.docx'))
 
   const start = Date.now()
   await open('long.epub')

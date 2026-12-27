@@ -11,7 +11,7 @@ import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import { unified } from 'unified'
 import type { Root } from 'hast'
-import { convertToHtml, isOldContainer, type OutlineEntry } from '../../src/main/convert'
+import { convertToHtml, type OutlineEntry } from '../../src/main/convert'
 import { decodeText } from '../../src/main/text-file'
 import { fenceFrontMatter } from '../../src/renderer/src/markdown/front-matter'
 import { FOLDER, setInput, written } from '../../src/tauri/node/fs'
@@ -110,8 +110,7 @@ const parse = (html: string): Document => new DOMParser().parseFromString(html, 
 /** The book as a page, and its own table of contents if it has one. */
 async function read(name: string, data: Uint8Array): Promise<[Document, OutlineEntry[], string]> {
   const kind = /[^.]*$/.exec(name)![0].toLowerCase()
-  if (kind === 'epub' || kind === 'docx') {
-    if (isOldContainer(Buffer.from(data))) throw new Error('locked')
+  if (kind === 'epub') {
     written.clear()
     setInput(data)
     const target = await convertToHtml(name, '')
