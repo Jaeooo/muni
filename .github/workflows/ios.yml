@@ -33,6 +33,10 @@ jobs:
             const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"))
             const phones = Object.entries(devices).filter(([name]) => name.includes("iOS")).flatMap(([, list]) => list)
             console.log(phones.filter(({ name }) => name.startsWith("iPhone")).at(-1).udid)')
+          # A new simulator takes up to a minute for its first web page: Safari takes that minute.
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl openurl "$phone" http://127.0.0.1/ || true
+          sleep 45
           set -o pipefail
           xcodebuild test -project ios/Muni.xcodeproj -scheme Muni -only-testing:UITests/${{ matrix.tests }} -destination "id=$phone" \
             -resultBundlePath ios/build/result.xcresult CODE_SIGNING_ALLOWED=NO | tee ios/build/xcode.log | grep -E "error:|warning: .*ios/|Test Case|A long book|\*\*"

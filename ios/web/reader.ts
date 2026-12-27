@@ -1,7 +1,6 @@
 // The page that shows a book: it turns the file into HTML, lays it out in pages as wide as the
 // screen, and tells the app where the reader is. The app injects it into a world of its own, so
 // nothing in a book can reach it, and no script of a book ever runs.
-import './immediate'
 import '../../src/tauri/node/globals'
 import { toHtml } from 'hast-util-to-html'
 import rehypeKatex from 'rehype-katex'

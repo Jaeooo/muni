@@ -14,8 +14,8 @@ struct BookPage: UIViewRepresentable {
     func makeUIView(context: Context) -> WKWebView {
         let owner = context.coordinator
         let configuration = WKWebViewConfiguration()
-        // The page's security policy and its cleaning keep a book's own scripts from running. Turning
-        // JavaScript off for the page would stop the timers of the app's own script as well.
+        // A book's own scripts never run; the app's run in a world that a book cannot see.
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.setURLSchemeHandler(owner, forURLScheme: "muni")
         let content = configuration.userContentController
         content.add(owner, contentWorld: .defaultClient, name: "muni")

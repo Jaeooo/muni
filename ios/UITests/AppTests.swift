@@ -18,7 +18,7 @@ class AppTests: XCTestCase {
         book.tap()
     }
 
-    func wait(for start: String, timeout: Double = 30) {
+    func wait(for start: String, timeout: Double = 60) {
         if page(becomes: NSPredicate(format: "label BEGINSWITH %@", start), timeout: timeout) { return }
         // Where it stopped, if the book is still being opened.
         let loading = app.descendants(matching: .any)

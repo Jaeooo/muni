@@ -66,6 +66,21 @@ final class EdgeTests: AppTests {
         wait(for: place)
     }
 
+    func testAPDFOpensAtItsLastPage() {
+        app.launch()
+        open("알파")
+        wait(for: "1 / 5")
+        tap(0.9)
+        wait(for: "2 / 5")
+        tap(0.9)
+        wait(for: "3 / 5")
+        app.terminate()
+        app.launchArguments = []
+        app.launch()
+        open("알파")
+        wait(for: "3 / 5")
+    }
+
     func testFilesThatCannotBeRead() {
         app.launch()
         for name in ["깨진 책", "깨진 문서"] {
