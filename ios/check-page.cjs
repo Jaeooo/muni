@@ -67,7 +67,35 @@ async function main() {
       `(() => { const r = document.caretRangeFromPoint(40, 80); return r.startContainer.data?.slice(r.startOffset, r.startOffset + 12) })()`
     )
 
+  /** Every line of the book is whole: between the margins of its page, none cut at an edge. 
+
+   * The box of a letter may be a little higher than its line. */
+  const lines = () =>
+    run(`(() => {
+      const { paddingTop, paddingBottom } = getComputedStyle(document.documentElement)
+      const range = document.createRange()
+      range.selectNodeContents(document.body)
+      const boxes = [...range.getClientRects()].filter((b) => b.width && b.height < innerHeight / 2)
+      const cut = boxes.filter((b) => b.top < parseFloat(paddingTop) - b.height / 10 ||
+        b.bottom > innerHeight - parseFloat(paddingBottom) + b.height / 10 ||
+        Math.floor((b.left + scrollX + 1) / innerWidth) !== Math.floor((b.right + scrollX - 1) / innerWidth))
+      return { all: boxes.length, cut: cut.length, which: cut.slice(0, 8).map((b) => [b.left + scrollX, b.top, b.width, b.height].map(Math.round).join(' ')) }
+    })()`)
+  const whole = async () => {
+    const { all, cut, which } = await lines()
+    assert.ok(all > 20)
+    assert.equal(cut, 0, `${cut} of ${all} lines are cut: ${which}`)
+    return all
+  }
+
   const toc = await open('강가의 아침.epub')
+  let checked = 0
+  for (const size of [14, 18, 23, 30])
+    for (const serif of [false, true]) {
+      await run(`muni.restyle(${JSON.stringify({ size, serif, theme: 'light' })})`)
+      checked += await whole()
+    }
+  await run(`muni.restyle(${JSON.stringify(STYLE)})`)
   assert.equal(toc.length, 6)
   assert.match(cover.picture, /^data:image\/jpeg/)
   assert.equal(await run('document.documentElement.scrollWidth % innerWidth'), 0)
@@ -131,6 +159,7 @@ async function main() {
     ['읽기 좋은 문서', '표와 코드', '수식', '긴 글']
   )
   await shot('markdown-dark')
+  checked += await whole()
   assert.match(cover.text, /^읽기 좋은 문서/)
   assert.equal(await run('muni.isTaken(100, 300)'), false)
   await run(`getSelection().selectAllChildren(document.querySelector('p'))`)
@@ -155,6 +184,8 @@ async function main() {
     ['워드 문서']
   )
   assert.ok(place.pages > 1)
+  checked += await whole()
+  console.log(`${checked} lines, none cut`)
   writeFileSync(join(samples, 'locked.docx'), Buffer.from('d0cf11e0a1b11ae1', 'hex'))
   await assert.rejects(open('locked.docx'))
 

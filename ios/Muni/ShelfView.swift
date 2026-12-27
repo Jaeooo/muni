@@ -25,7 +25,7 @@ struct ShelfView: View {
                             .accessibilityLabel(book.title)
                             .contextMenu {
                                 ShareLink(item: book.url)
-                                Button("책장에서 지우기", systemImage: "trash", role: .destructive) {
+                                Button("지우기", systemImage: "trash", role: .destructive) {
                                     removing = book
                                 }
                             }
@@ -36,7 +36,7 @@ struct ShelfView: View {
             .overlay {
                 if shelf.books.isEmpty {
                     ContentUnavailableView {
-                        Label("책장이 비어 있어요", systemImage: "books.vertical")
+                        Label("아직 파일이 없어요", systemImage: "doc.text")
                     } description: {
                         Text("EPUB, PDF, Markdown, TXT, Word 파일을 읽을 수 있어요.")
                     } actions: {
@@ -44,7 +44,7 @@ struct ShelfView: View {
                     }
                 }
             }
-            .navigationTitle("책장")
+            .navigationTitle("문서")
             .toolbar {
                 Button("파일 가져오기", systemImage: "plus") { choosing = true }
             }
@@ -66,7 +66,7 @@ struct ShelfView: View {
             ReaderView(book: book, shelf: shelf).id(book.id)
         }
         .confirmationDialog(
-            "이 파일을 책장에서 지울까요?",
+            "이 파일을 지울까요?",
             isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }),
             titleVisibility: .visible,
             presenting: removing
