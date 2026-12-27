@@ -51,15 +51,20 @@ final class Reader {
     /// To an entry of the table of contents.
     @ObservationIgnored var go: (Int) -> Void = { _ in }
 
-    /// The sides turn the page, the middle shows the controls.
-    func tap(at place: Double) {
-        if place < 0.25 {
-            turn(-1)
-        } else if place > 0.75 {
-            turn(1)
+    /// The sides turn the page. Only the middle of the screen shows the controls, so that a touch
+    /// near the top or the bottom does not; all but the sides hides them. Both from 0 to 1.
+    func tap(x: Double, y: Double) {
+        if x < 0.25 || x > 0.75 {
+            show(false)
+            turn(x < 0.25 ? -1 : 1)
         } else {
-            withAnimation(.easeOut(duration: 0.15)) { controls.toggle() }
+            show(!controls && (0.25...0.75).contains(y))
         }
+    }
+
+    func show(_ controls: Bool) {
+        guard controls != self.controls else { return }
+        withAnimation(.easeOut(duration: 0.15)) { self.controls = controls }
     }
 }
 

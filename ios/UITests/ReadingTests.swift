@@ -22,6 +22,10 @@ final class ReadingTests: XCTestCase {
         keep("epub")
         app.swipeLeft()
         wait(for: "3 / ")
+        // Nothing but a tap in the middle brings the controls.
+        app.swipeUp()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        XCTAssertFalse(app.buttons["목차"].waitForExistence(timeout: 1))
         tap(0.1)
         wait(for: "2 / ")
 

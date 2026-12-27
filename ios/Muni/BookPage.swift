@@ -90,11 +90,17 @@ struct BookPage: UIViewRepresentable {
         @objc func tapped(_ tap: UITapGestureRecognizer) {
             guard let view else { return }
             let point = tap.location(in: view)
-            let place = point.x / view.bounds.width
-            call("return muni.isLink(x, y)", ["x": point.x, "y": point.y]) { [reader] result in
-                if case .success(let link) = result, link as? Bool == true { return }
-                reader.tap(at: place)
+            let (x, y) = (point.x / view.bounds.width, point.y / view.bounds.height)
+            call("return muni.isTaken(x, y)", ["x": point.x, "y": point.y]) { [reader] result in
+                if case .success(let taken) = result, taken as? Bool == true { return }
+                reader.tap(x: x, y: y)
             }
+        }
+
+        /// A touch that stops a moving page is no tap.
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+            guard let scroll = view?.scrollView else { return true }
+            return !scroll.isDragging && !scroll.isDecelerating
         }
 
         func gestureRecognizer(
@@ -113,8 +119,10 @@ struct BookPage: UIViewRepresentable {
             ) { [weak self] result in
                 guard let self else { return }
                 switch result {
-                case .success(let entries):
-                    reader.contents = (entries as? [[String: Any]] ?? []).enumerated().map {
+                case .success(let value):
+                    let opened = value as? [String: Any] ?? [:]
+                    shelf.keepCover(opened["cover"] as? [String: String], of: book)
+                    reader.contents = (opened["toc"] as? [[String: Any]] ?? []).enumerated().map {
                         .init(id: $0, title: $1["title"] as? String ?? "", level: $1["level"] as? Int ?? 1)
                     }
                     shown = style

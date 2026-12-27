@@ -223,12 +223,35 @@ const loaded = async (serif: boolean): Promise<void> => {
   await document.fonts.ready
 }
 
+/** How the book looks on the shelf: the picture it begins with, or its first words. */
+interface Cover {
+  text?: string
+  picture?: string
+}
+
+function beginning(): Cover {
+  const img = book().querySelector('img')
+  const early =
+    img && (!texts[0] || img.compareDocumentPosition(texts[0]) & Node.DOCUMENT_POSITION_FOLLOWING)
+  if (early && img.naturalWidth) {
+    const canvas = document.createElement('canvas')
+    canvas.width = 300
+    canvas.height = Math.round((300 * img.naturalHeight) / img.naturalWidth)
+    const paper = canvas.getContext('2d')!
+    paper.fillStyle = '#fff'
+    paper.fillRect(0, 0, canvas.width, canvas.height)
+    paper.drawImage(img, 0, 0, canvas.width, canvas.height)
+    return { picture: canvas.toDataURL('image/jpeg', 0.7) }
+  }
+  return { text: book().innerText.slice(0, 600).trim() }
+}
+
 export async function open(
   name: string,
   url: string,
   style: Style,
   saved?: Place
-): Promise<Entry[]> {
+): Promise<{ toc: Entry[]; cover: Cover }> {
   const data = new Uint8Array(await (await fetch(url)).arrayBuffer())
   const [page, outline, target] = await read(name, data)
   clean(page.body, target)
@@ -266,7 +289,7 @@ export async function open(
   // The same pages as last time: the page itself, since one of pictures alone has no letter.
   if (saved && saved.pages === countPages()) show(saved.page, saved.letter)
   else show(saved ? pageOf(saved.letter) : 0)
-  return toc.map(({ title, level }) => ({ title, level }))
+  return { toc: toc.map(({ title, level }) => ({ title, level })), cover: beginning() }
 }
 
 export async function restyle(style: Style): Promise<void> {
@@ -285,9 +308,15 @@ const showElement = (element: Element): void =>
 
 export const go = (entry: number): void => showElement(toc[entry].target)
 
-/** Whether a link is there, so that a tap on it does not turn the page. */
-export const isLink = (x: number, y: number): boolean =>
-  Boolean(document.elementFromPoint(x, y)?.closest('a[href]'))
+let selected = 0
+document.addEventListener('selectionchange', () => {
+  // The tap that lets go of a selection comes after the selection is gone.
+  selected = getSelection()?.isCollapsed === false ? Infinity : selected && Date.now()
+})
+
+/** Whether a tap there is for a link or a selection, and not for the page. */
+export const isTaken = (x: number, y: number): boolean =>
+  Date.now() - selected < 500 || Boolean(document.elementFromPoint(x, y)?.closest('a[href]'))
 
 addEventListener('click', (event) => {
   const href = (event.target as Element).closest?.('a[href]')?.getAttribute('href')

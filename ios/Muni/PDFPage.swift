@@ -86,7 +86,7 @@ struct PDFPage: UIViewRepresentable {
             guard let view else { return }
             let point = tap.location(in: view)
             if view.areaOfInterest(for: point).contains(.linkArea) { return }
-            reader.tap(at: point.x / view.bounds.width)
+            reader.tap(x: point.x / view.bounds.width, y: point.y / view.bounds.height)
         }
 
         func gestureRecognizer(

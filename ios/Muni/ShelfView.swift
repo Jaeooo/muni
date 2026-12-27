@@ -20,7 +20,7 @@ struct ShelfView: View {
                     spacing: 28
                 ) {
                     ForEach(shelf.books) { book in
-                        Button { reading = book } label: { BookCover(book: book) }
+                        Button { reading = book } label: { BookCover(book: book, shelf: shelf) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(book.title)
                             .contextMenu {
@@ -92,38 +92,47 @@ struct ShelfView: View {
     }
 }
 
-/// The first page of a PDF; for the others, their name on plain paper.
+/// The first page of a PDF or how a book begins; its name before it was opened.
 private struct BookCover: View {
     let book: Book
+    let shelf: Shelf
     @State private var picture: UIImage?
+
+    private var cover: [String: String]? { shelf.covers[book.id] }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            ZStack(alignment: .topLeading) {
-                Color(uiColor: .secondarySystemGroupedBackground)
-                if let picture {
-                    Image(uiImage: picture).resizable().scaledToFill()
-                } else {
-                    VStack(alignment: .leading) {
-                        Text(book.title).font(.system(size: 14, weight: .semibold)).lineLimit(5)
-                        Spacer()
-                        Text(book.kind.uppercased()).font(.system(size: 10)).foregroundStyle(.secondary)
+            Color(uiColor: .secondarySystemGroupedBackground)
+                .aspectRatio(5 / 7, contentMode: .fit)
+                .overlay(alignment: .topLeading) {
+                    if let picture {
+                        Image(uiImage: picture).resizable().scaledToFill()
+                    } else if let text = cover?["text"], !text.isEmpty {
+                        Text(text).font(.system(size: 7)).lineSpacing(2.5).padding(10)
+                    } else {
+                        VStack(alignment: .leading) {
+                            Text(book.title).font(.system(size: 14, weight: .semibold)).lineLimit(5)
+                            Spacer()
+                            Text(book.kind.uppercased()).font(.system(size: 10)).foregroundStyle(.secondary)
+                        }
+                        .padding(12)
                     }
-                    .padding(12)
                 }
-            }
-            .aspectRatio(5 / 7, contentMode: .fit)
-            .clipShape(.rect(cornerRadius: 6))
-            .overlay { RoundedRectangle(cornerRadius: 6).stroke(.primary.opacity(0.12), lineWidth: 0.5) }
+                .clipShape(.rect(cornerRadius: 6))
+                .overlay { RoundedRectangle(cornerRadius: 6).stroke(.primary.opacity(0.12), lineWidth: 0.5) }
             Text(book.title).font(.footnote).lineLimit(2).multilineTextAlignment(.leading)
         }
         .contentShape(.rect)
-        .task(id: book.id) {
-            guard book.kind == "pdf" else { return }
-            let url = book.url
-            picture = await Task.detached {
-                PDFDocument(url: url)?.page(at: 0)?.thumbnail(of: CGSize(width: 480, height: 672), for: .cropBox)
-            }.value
+        .task(id: cover?["picture"]) {
+            if let address = cover?["picture"].flatMap(URL.init(string:)) {
+                picture = (try? Data(contentsOf: address)).flatMap(UIImage.init(data:))
+            } else if book.kind == "pdf" {
+                let url = book.url
+                picture = await Task.detached {
+                    PDFDocument(url: url)?.page(at: 0)?
+                        .thumbnail(of: CGSize(width: 480, height: 672), for: .cropBox)
+                }.value
+            }
         }
     }
 }

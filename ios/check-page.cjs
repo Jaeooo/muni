@@ -41,17 +41,19 @@ async function main() {
   const run = (code) => page.executeJavaScript(code)
   const wait = (ms) => new Promise((done) => setTimeout(done, ms))
   let place
+  let cover
   const open = async (name, style = STYLE, saved) => {
     book = join(samples, name)
     await page.loadURL('muni://reader/reader.html')
     await run(`window.places = []
       window.webkit = { messageHandlers: { muni: { postMessage: (m) => places.push(m) } } };0`)
     await run(`${readFileSync(join(web, 'reader.js'), 'utf8')};window.muni = muni;0`)
-    const toc = await run(
+    const opened = await run(
       `muni.open(${JSON.stringify(name)}, 'muni://reader/book', ${JSON.stringify(style)}, ${JSON.stringify(saved)})`
     )
     place = await now()
-    return toc
+    cover = opened.cover
+    return opened.toc
   }
   const now = async () => (await run('places.filter((m) => m.place).at(-1)')).place
   const shot = async (name) => {
@@ -67,6 +69,7 @@ async function main() {
 
   const toc = await open('강가의 아침.epub')
   assert.equal(toc.length, 6)
+  assert.match(cover.picture, /^data:image\/jpeg/)
   assert.equal(await run('document.documentElement.scrollWidth % innerWidth'), 0)
   assert.equal(await run('document.title'), '')
   assert.equal(await run(`document.querySelectorAll('script,style').length`), 0)
@@ -128,6 +131,16 @@ async function main() {
     ['읽기 좋은 문서', '표와 코드', '수식', '긴 글']
   )
   await shot('markdown-dark')
+  assert.match(cover.text, /^읽기 좋은 문서/)
+  assert.equal(await run('muni.isTaken(100, 300)'), false)
+  await run(`getSelection().selectAllChildren(document.querySelector('p'))`)
+  await wait(50)
+  assert.equal(await run('muni.isTaken(100, 300)'), true)
+  await run('getSelection().removeAllRanges()')
+  await wait(50)
+  assert.equal(await run('muni.isTaken(100, 300)'), true)
+  await wait(600)
+  assert.equal(await run('muni.isTaken(100, 300)'), false)
   assert.ok(await run(`document.querySelectorAll('math').length === 2`))
   assert.ok(
     await run(

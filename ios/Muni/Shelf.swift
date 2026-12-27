@@ -19,6 +19,9 @@ final class Shelf {
     static let kinds: Set<String> = ["epub", "pdf", "md", "markdown", "txt", "docx"]
 
     private(set) var books: [Book] = []
+    /// How each book begins, once it has been opened: `text`, or `picture` as a data URL.
+    /// shortcut: small pictures in the settings file; files of their own for hundreds of books.
+    private(set) var covers: [String: [String: String]] = [:]
     @ObservationIgnored private let folder = URL.documentsDirectory
     @ObservationIgnored private let store = UserDefaults.standard
 
@@ -27,6 +30,7 @@ final class Shelf {
         // The UI test names a folder of the Mac, which only a simulator can read.
         if let samples = store.string(forKey: "samples") { fill(from: URL(filePath: samples)) }
         #endif
+        covers = store.dictionary(forKey: "covers") as? [String: [String: String]] ?? [:]
         reload()
     }
 
@@ -71,6 +75,7 @@ final class Shelf {
         try? FileManager.default.removeItem(at: book.url)
         set(nil, for: book, in: "places")
         set(nil, for: book, in: "opened")
+        keepCover(nil, of: book)
         reload()
     }
 
@@ -88,6 +93,11 @@ final class Shelf {
         set(place, for: book, in: "places")
     }
 
+    func keepCover(_ cover: [String: String]?, of book: Book) {
+        covers[book.id] = cover
+        store.set(covers, forKey: "covers")
+    }
+
     private func set(_ value: Any?, for book: Book, in key: String) {
         var all = store.dictionary(forKey: key) ?? [:]
         all[book.id] = value
@@ -100,7 +110,7 @@ final class Shelf {
         for old in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
             try? files.removeItem(at: old)
         }
-        for key in ["places", "opened"] { store.removeObject(forKey: key) }
+        for key in ["places", "opened", "covers"] { store.removeObject(forKey: key) }
         for file in (try? files.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)) ?? [] {
             try? files.copyItem(at: file, to: folder.appending(path: file.lastPathComponent))
         }
