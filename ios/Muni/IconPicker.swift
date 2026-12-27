@@ -26,6 +26,7 @@ private enum AppIcon: String, CaseIterable {
 
 struct IconPicker: View {
     @State private var current = AppIcon.current
+    @State private var failed = false
 
     var body: some View {
         HStack(spacing: 16) {
@@ -51,13 +52,16 @@ struct IconPicker: View {
         .padding(24)
         .presentationDetents([.height(140)])
         .presentationDragIndicator(.visible)
+        .alert("아이콘을 바꾸지 못했어요", isPresented: $failed) {} message: { Text("잠시 뒤에 다시 눌러 주세요.") }
     }
 
     private func choose(_ icon: AppIcon) {
         guard icon != current else { return }
-        UIApplication.shared.setAlternateIconName(icon.name) { _ in
-            // What it is now, also if iOS did not change it.
-            DispatchQueue.main.async { current = .current }
+        UIApplication.shared.setAlternateIconName(icon.name) { error in
+            DispatchQueue.main.async {
+                current = .current
+                failed = error != nil
+            }
         }
     }
 }

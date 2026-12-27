@@ -77,11 +77,13 @@ final class EdgeTests: AppTests {
             keep("icons before \(name)")
             icon.tap()
             let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: icon)
-            XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: 30), .completed, "\(name) not chosen")
+            XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: 30), .completed, "\(name) not chosen, alerts: \(app.alerts.count)")
             XCUIDevice.shared.press(.home)
             sleep(2)
             keep("home \(name)")
             app.activate()
+            // A tap while the app is still coming up is lost.
+            sleep(2)
         }
     }
 
