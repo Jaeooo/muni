@@ -1,0 +1,169 @@
+/* A page of a book is a column as wide as the screen. */
+:root {
+  --ground: #ffffff;
+  --ink: #111111;
+  --muted: #5c5c5c;
+  --line: #d8d8d8;
+  --size: 18px;
+  /* Clear of the controls, which are 44px high. */
+  --top: calc(env(safe-area-inset-top, 0px) + 56px);
+  --bottom: calc(env(safe-area-inset-bottom, 0px) + 44px);
+  box-sizing: border-box;
+  height: 100vh;
+  padding: var(--top) 0 var(--bottom);
+  column-width: 100vw;
+  column-gap: 0;
+  column-fill: auto;
+  background: var(--ground);
+  color: var(--ink);
+  font:
+    var(--size) / 1.75 -apple-system,
+    'Apple SD Gothic Neo',
+    'Segoe UI',
+    'Malgun Gothic',
+    sans-serif;
+  -webkit-text-size-adjust: none;
+}
+:root[data-theme='sepia'] {
+  --ground: #f8f1e3;
+  --ink: #241e16;
+  --muted: #585044;
+  --line: #cec3af;
+}
+:root[data-theme='dark'] {
+  --ground: #121212;
+  --ink: #d6d6d6;
+  --muted: #a6a6a6;
+  --line: #333333;
+}
+:root.serif {
+  font-family: 'Noto Serif KR Variable', 'AppleMyungjo', serif;
+}
+::-webkit-scrollbar {
+  display: none;
+}
+body {
+  box-sizing: border-box;
+  max-width: 42rem;
+  margin: 0 auto;
+  /* Beside the notch of a phone held sideways, too. */
+  padding: 0 max(28px, env(safe-area-inset-right, 0px)) 0 max(28px, env(safe-area-inset-left, 0px));
+  overflow-wrap: anywhere;
+  word-break: keep-all;
+  widows: 2;
+  orphans: 2;
+}
+section.chapter + section.chapter {
+  break-before: column;
+}
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 1.6em 0 0.6em;
+  line-height: 1.4;
+  break-after: avoid;
+  break-inside: avoid;
+}
+#book > :first-child,
+section.chapter > :first-child {
+  margin-top: 0;
+}
+h1 {
+  font-size: 1.55em;
+}
+h2 {
+  font-size: 1.3em;
+}
+h3 {
+  font-size: 1.12em;
+}
+h4,
+h5,
+h6 {
+  font-size: 1em;
+}
+p {
+  margin: 0 0 0.9em;
+}
+p.line {
+  margin: 0;
+  white-space: pre-wrap;
+}
+ul,
+ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.4em;
+}
+blockquote {
+  margin: 0 0 0.9em;
+  padding-left: 1em;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+a {
+  color: inherit;
+  text-decoration-color: var(--muted);
+  text-underline-offset: 3px;
+}
+a:not([href]) {
+  text-decoration: none;
+}
+img,
+svg {
+  display: block;
+  max-width: 100%;
+  max-height: calc(100vh - var(--top) - var(--bottom));
+  height: auto;
+  margin: 0 auto;
+  object-fit: contain;
+  break-inside: avoid;
+}
+.no-picture {
+  color: var(--muted);
+}
+code,
+pre {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 0.82em;
+}
+/* A page cannot scroll sideways, so long lines and wide tables fold. */
+pre {
+  margin: 0 0 1em;
+  padding: 0.8em 1em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: normal;
+}
+pre code {
+  font-size: 1em;
+}
+table {
+  width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  font-size: 0.82em;
+  line-height: 1.5;
+}
+th,
+td {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+tr {
+  break-inside: avoid;
+}
+hr {
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+math[display='block'] {
+  margin: 1em 0;
+}

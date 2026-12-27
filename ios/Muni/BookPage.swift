@@ -1,0 +1,176 @@
+import SwiftUI
+import WebKit
+
+/// Everything but a PDF: ios/web lays the book out in pages side by side, and the web view's own
+/// scrolling turns them.
+struct BookPage: UIViewRepresentable {
+    let book: Book
+    let shelf: Shelf
+    let reader: Reader
+    let style: ReadingStyle
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let owner = context.coordinator
+        let configuration = WKWebViewConfiguration()
+        // A book's own scripts never run; the app's run in a world that a book cannot see.
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        configuration.setURLSchemeHandler(owner, forURLScheme: "muni")
+        let content = configuration.userContentController
+        content.add(owner, contentWorld: .defaultClient, name: "muni")
+        let script = Bundle.main.url(forResource: "web/reader", withExtension: "js")!
+        content.addUserScript(WKUserScript(
+            source: (try? String(contentsOf: script, encoding: .utf8)) ?? "",
+            injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: .defaultClient))
+
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.navigationDelegate = owner
+        view.isOpaque = false
+        view.scrollView.isPagingEnabled = true
+        view.scrollView.contentInsetAdjustmentBehavior = .never
+        view.scrollView.showsHorizontalScrollIndicator = false
+        view.scrollView.showsVerticalScrollIndicator = false
+        view.scrollView.alwaysBounceVertical = false
+        let tap = UITapGestureRecognizer(target: owner, action: #selector(Coordinator.tapped))
+        tap.delegate = owner
+        view.addGestureRecognizer(tap)
+        owner.view = view
+        reader.turn = { [weak owner] in owner?.turn($0) }
+        reader.go = { [weak owner] in owner?.call("muni.go(entry); return true", ["entry": $0]) }
+        view.load(URLRequest(url: URL(string: "muni://reader/reader.html")!))
+        return view
+    }
+
+    func updateUIView(_ view: WKWebView, context: Context) {
+        view.backgroundColor = UIColor(style.theme.ground)
+        context.coordinator.restyle(style)
+    }
+
+    static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
+        view.configuration.userContentController.removeScriptMessageHandler(
+            forName: "muni", contentWorld: .defaultClient)
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler,
+        WKURLSchemeHandler, UIGestureRecognizerDelegate
+    {
+        private let book: Book
+        private let shelf: Shelf
+        private let reader: Reader
+        private var style: ReadingStyle
+        /// The style that the page has; nil until the book is open.
+        private var shown: ReadingStyle?
+        weak var view: WKWebView?
+
+        init(_ page: BookPage) {
+            (book, shelf, reader, style) = (page.book, page.shelf, page.reader, page.style)
+        }
+
+        func call(_ code: String, _ values: [String: Any] = [:], then: ((Result<Any, Error>) -> Void)? = nil) {
+            view?.callAsyncJavaScript(
+                code, arguments: values, in: nil, in: .defaultClient, completionHandler: then)
+        }
+
+        func restyle(_ style: ReadingStyle) {
+            self.style = style
+            guard let shown, shown != style else { return }
+            self.shown = style
+            call("await muni.restyle(style); return true", ["style": style.values])
+        }
+
+        func turn(_ by: Int) {
+            guard let scroll = view?.scrollView, scroll.bounds.width > 0 else { return }
+            let page = min(max(reader.page + by, 0), reader.pages - 1)
+            // At once, so that a second tap during the turn goes one page further.
+            reader.page = page
+            scroll.setContentOffset(CGPoint(x: Double(page) * scroll.bounds.width, y: 0), animated: true)
+        }
+
+        @objc func tapped(_ tap: UITapGestureRecognizer) {
+            guard let view else { return }
+            let point = tap.location(in: view)
+            let place = point.x / view.bounds.width
+            call("return muni.isLink(x, y)", ["x": point.x, "y": point.y]) { [reader] result in
+                if case .success(let link) = result, link as? Bool == true { return }
+                reader.tap(at: place)
+            }
+        }
+
+        func gestureRecognizer(
+            _ recognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer
+        ) -> Bool { true }
+
+        func webView(_ view: WKWebView, didFinish navigation: WKNavigation!) {
+            let style = style
+            call(
+                "return await muni.open(name, 'muni://reader/book', style, place ?? undefined)",
+                [
+                    "name": book.id, "style": style.values,
+                    "place": shelf.place(of: book) ?? NSNull(),
+                ]
+            ) { [weak self] result in
+                guard let self else { return }
+                switch result {
+                case .success(let entries):
+                    reader.contents = (entries as? [[String: Any]] ?? []).enumerated().map {
+                        .init(id: $0, title: $1["title"] as? String ?? "", level: $1["level"] as? Int ?? 1)
+                    }
+                    shown = style
+                    restyle(self.style)
+                case .failure(let error):
+                    let words = (error as NSError).userInfo["WKJavaScriptExceptionMessage"] as? String
+                    reader.problem = words?.contains("locked") == true
+                        ? "암호가 걸린 파일은 아직 열 수 없어요" : "파일을 열지 못했어요"
+                }
+            }
+        }
+
+        /// iOS may take the page's memory while the app is away.
+        func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
+            shown = nil
+            view.reload()
+        }
+
+        func webView(
+            _ view: WKWebView, decidePolicyFor action: WKNavigationAction,
+            decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void
+        ) {
+            decisionHandler(action.request.url?.absoluteString == "muni://reader/reader.html" ? .allow : .cancel)
+        }
+
+        func userContentController(_ content: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let body = message.body as? [String: Any] else { return }
+            if let place = body["place"] as? [String: Any] {
+                reader.page = place["page"] as? Int ?? 0
+                reader.pages = place["pages"] as? Int ?? 1
+                shelf.keep(place, of: book)
+            } else if let link = (body["link"] as? String).flatMap(URL.init(string:)),
+                ["http", "https", "mailto"].contains(link.scheme?.lowercased())
+            {
+                UIApplication.shared.open(link)
+            }
+        }
+
+        // The page's own files, and the book.
+        func webView(_ view: WKWebView, start task: WKURLSchemeTask) {
+            guard let url = task.request.url else { return }
+            let file = url.path == "/book"
+                ? book.url : Bundle.main.bundleURL.appending(path: "web\(url.path)")
+            guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else {
+                return task.didFailWithError(URLError(.fileDoesNotExist))
+            }
+            let types = ["html": "text/html", "css": "text/css", "woff2": "font/woff2"]
+            let headers = [
+                "Content-Type": types[url.pathExtension] ?? "application/octet-stream",
+                "Content-Length": String(data.count),
+            ]
+            task.didReceive(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!)
+            task.didReceive(data)
+            task.didFinish()
+        }
+
+        func webView(_ view: WKWebView, stop task: WKURLSchemeTask) {}
+    }
+}

@@ -1,0 +1,166 @@
+// Checks the page of the iOS app in Electron: `electron ios/check-page.cjs [folder for pictures]`.
+// Its engine is Chromium, not the WebKit of an iPhone; the UI test covers that one.
+const assert = require('node:assert/strict')
+const { mkdtempSync, readFileSync, writeFileSync } = require('node:fs')
+const { tmpdir } = require('node:os')
+const { extname, join } = require('node:path')
+const { app, BrowserWindow, protocol } = require('electron')
+const { epub, write } = require('./samples.cjs')
+
+const temp = mkdtempSync(join(tmpdir(), 'muni-ios-'))
+app.setPath('userData', join(temp, 'data'))
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'muni', privileges: { standard: true, supportFetchAPI: true } }
+])
+const web = join(__dirname, 'build/web')
+const pictures = process.argv[2]
+const TYPES = { '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2' }
+const STYLE = { size: 18, serif: false, theme: 'light' }
+
+async function main() {
+  const samples = join(temp, 'samples')
+  await write(samples)
+  writeFileSync(join(samples, 'long.epub'), await epub(40, 120))
+  let book
+  protocol.handle('muni', ({ url }) => {
+    const path = decodeURIComponent(new URL(url).pathname)
+    const file = path === '/book' ? book : join(web, path)
+    return new Response(readFileSync(file), {
+      headers: { 'content-type': TYPES[extname(file)] ?? 'application/octet-stream' }
+    })
+  })
+  const window = new BrowserWindow({
+    show: false,
+    width: 393,
+    height: 852,
+    useContentSize: true,
+    frame: false,
+    webPreferences: { offscreen: true }
+  })
+  const page = window.webContents
+  const run = (code) => page.executeJavaScript(code)
+  const wait = (ms) => new Promise((done) => setTimeout(done, ms))
+  let place
+  const open = async (name, style = STYLE, saved) => {
+    book = join(samples, name)
+    await page.loadURL('muni://reader/reader.html')
+    await run(`window.places = []
+      window.webkit = { messageHandlers: { muni: { postMessage: (m) => places.push(m) } } };0`)
+    await run(`${readFileSync(join(web, 'reader.js'), 'utf8')};window.muni = muni;0`)
+    const toc = await run(
+      `muni.open(${JSON.stringify(name)}, 'muni://reader/book', ${JSON.stringify(style)}, ${JSON.stringify(saved)})`
+    )
+    place = await now()
+    return toc
+  }
+  const now = async () => (await run('places.filter((m) => m.place).at(-1)')).place
+  const shot = async (name) => {
+    if (!pictures) return
+    await wait(250)
+    writeFileSync(join(pictures, `${name}.png`), (await page.capturePage()).toPNG())
+  }
+  /** The first words on the screen. */
+  const top = () =>
+    run(
+      `(() => { const r = document.caretRangeFromPoint(40, 80); return r.startContainer.data?.slice(r.startOffset, r.startOffset + 12) })()`
+    )
+
+  const toc = await open('강가의 아침.epub')
+  assert.equal(toc.length, 6)
+  assert.equal(await run('document.documentElement.scrollWidth % innerWidth'), 0)
+  assert.equal(await run('document.title'), '')
+  assert.equal(await run(`document.querySelectorAll('script,style').length`), 0)
+  assert.ok(await run(`document.querySelector('img').naturalWidth === 2`), 'the cover is drawn')
+  await run('muni.go(0)')
+  assert.equal((await now()).page, 1)
+  await shot('epub-light')
+  await run('muni.go(2)')
+  const third = await now()
+  assert.match(
+    await run(
+      `[...document.querySelectorAll('h1')].find((h) => { const b = h.getBoundingClientRect(); return b.left >= 0 && b.left < innerWidth }).textContent`
+    ),
+    /^3장/
+  )
+
+  // Turned by hand, then larger letters, a serif and back: the same place and the same pages.
+  await run(`scrollBy({ left: 2 * innerWidth, behavior: 'instant' })`)
+  await wait(300)
+  const before = await now()
+  assert.equal(before.page, third.page + 2)
+  const words = await top()
+  await run(`muni.restyle({ size: 24, serif: true, theme: 'sepia' })`)
+  const larger = await now()
+  assert.ok(larger.pages > before.pages)
+  assert.equal(larger.letter, before.letter)
+  assert.ok(await run(`document.body.innerText.length > 0 && scrollX % innerWidth === 0`))
+  await shot('epub-sepia-serif')
+  await run(`muni.restyle(${JSON.stringify(STYLE)})`)
+  assert.deepEqual(await now(), before)
+  assert.equal(await top(), words)
+
+  // Turned to the side and back.
+  window.setContentSize(852, 393)
+  await wait(400)
+  assert.notEqual((await now()).pages, before.pages)
+  await shot('epub-wide')
+  window.setContentSize(393, 852)
+  await wait(400)
+  assert.deepEqual(await now(), before)
+
+  // Opened again, as it was and with other letters.
+  await open('강가의 아침.epub', STYLE, before)
+  assert.deepEqual(place, before)
+  await open('강가의 아침.epub', { ...STYLE, size: 24 }, before)
+  await run(`muni.restyle(${JSON.stringify(STYLE)})`)
+  assert.ok(Math.abs((await now()).page - before.page) <= 1)
+
+  // A link into the next chapter.
+  await run(`document.querySelector('a[href]').click()`)
+  assert.ok(
+    await run(
+      `(() => { const b = document.querySelector('#muni-chapter-2 #p3').getBoundingClientRect(); return b.left >= 0 && b.left < innerWidth })()`
+    )
+  )
+
+  assert.deepEqual(
+    (await open('읽기 좋은 문서.md', { ...STYLE, theme: 'dark' })).map((e) => e.title),
+    ['읽기 좋은 문서', '표와 코드', '수식', '긴 글']
+  )
+  await shot('markdown-dark')
+  assert.ok(await run(`document.querySelectorAll('math').length === 2`))
+  assert.ok(
+    await run(
+      `[...document.querySelectorAll('table,pre')].every((e) => e.getBoundingClientRect().width <= innerWidth)`
+    )
+  )
+  await open('짧은 메모.txt')
+  assert.ok(place.pages > 1)
+
+  assert.deepEqual(
+    (await open('워드 문서.docx')).map((e) => e.title),
+    ['워드 문서']
+  )
+  assert.ok(place.pages > 1)
+  writeFileSync(join(samples, 'locked.docx'), Buffer.from('d0cf11e0a1b11ae1', 'hex'))
+  await assert.rejects(open('locked.docx'))
+
+  const start = Date.now()
+  await open('long.epub')
+  console.log(`long book: ${place.pages} pages in ${Date.now() - start} ms`)
+  const again = Date.now()
+  await run(`muni.restyle({ size: 20, serif: false, theme: 'light' })`)
+  console.log(`other letters: ${Date.now() - again} ms`)
+  console.log('the page of the iOS app works')
+}
+
+app
+  .whenReady()
+  .then(main)
+  .then(
+    () => app.exit(0),
+    (error) => {
+      console.error(error)
+      app.exit(1)
+    }
+  )

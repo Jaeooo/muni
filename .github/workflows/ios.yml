@@ -1,0 +1,44 @@
+name: iOS
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:ios && node ios/samples.cjs ios/build/samples
+      - run: brew install xcodegen && xcodegen --spec ios/project.yml
+      - name: Test in the simulator
+        run: |
+          phone=$(xcrun simctl list devices available --json | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"))
+            const phones = Object.entries(devices).filter(([name]) => name.includes("iOS")).flatMap(([, list]) => list)
+            console.log(phones.filter(({ name }) => name.startsWith("iPhone")).at(-1).udid)')
+          set -o pipefail
+          xcodebuild test -project ios/Muni.xcodeproj -scheme Muni -destination "id=$phone" \
+            -resultBundlePath ios/build/result.xcresult CODE_SIGNING_ALLOWED=NO | tee ios/build/xcode.log | grep -E "error:|warning: .*ios/|Test Case|\*\*"
+      - name: Take the pictures out
+        if: always()
+        run: xcrun xcresulttool export attachments --path ios/build/result.xcresult --output-path ios/build/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures
+          path: |
+            ios/build/pictures
+            ios/build/xcode.log

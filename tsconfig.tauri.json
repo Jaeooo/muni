@@ -7,5 +7,5 @@
     "noEmit": true,
     "types": ["node", "vite/client"]
   },
-  "include": ["src/tauri/**/*", "src/preload/index.ts", "src/renderer/src/env.d.ts"]
+  "include": ["src/tauri/**/*", "ios/web/**/*", "src/preload/index.ts", "src/renderer/src/env.d.ts"]
 }

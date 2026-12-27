@@ -8,3 +8,6 @@ release/
 .env
 .env.*
 node_modules/.tmp/
+/ios/build/
+/ios/*.xcodeproj/
+/ios/Muni/Info.plist

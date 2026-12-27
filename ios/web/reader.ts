@@ -1,0 +1,325 @@
+// The page that shows a book: it turns the file into HTML, lays it out in pages as wide as the
+// screen, and tells the app where the reader is. The app injects it into a world of its own, so
+// nothing in a book can reach it, and no script of a book ever runs.
+import '../../src/tauri/node/globals'
+import { toHtml } from 'hast-util-to-html'
+import rehypeKatex from 'rehype-katex'
+import rehypeRaw from 'rehype-raw'
+import remarkGfm from 'remark-gfm'
+import remarkMath from 'remark-math'
+import remarkParse from 'remark-parse'
+import remarkRehype from 'remark-rehype'
+import { unified } from 'unified'
+import type { Root } from 'hast'
+import { convertToHtml, isOldContainer, type OutlineEntry } from '../../src/main/convert'
+import { decodeText } from '../../src/main/text-file'
+import { fenceFrontMatter } from '../../src/renderer/src/markdown/front-matter'
+import { FOLDER, setInput, written } from '../../src/tauri/node/fs'
+
+export interface Style {
+  /** In CSS pixels. */
+  size: number
+  serif: boolean
+  theme: 'light' | 'sepia' | 'dark'
+}
+
+/** Where the reader is: the page, and the first letter on it for when the pages change. */
+export interface Place {
+  page: number
+  pages: number
+  letter: number
+}
+
+interface Entry {
+  title: string
+  level: number
+}
+
+const markdown = unified()
+  .use(remarkParse)
+  .use(remarkGfm)
+  .use(remarkMath)
+  .use(remarkRehype, { allowDangerousHtml: true })
+  .use(rehypeRaw)
+  // WebKit draws MathML itself, so KaTeX's own fonts stay out of the app.
+  .use(rehypeKatex, { output: 'mathml', strict: false })
+
+const TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml'
+}
+
+const ACTIVE =
+  'script,style,link,meta,base,iframe,frame,frameset,object,embed,applet,portal,form,template,audio,video,noscript,title'
+
+/** `src` as a path in the book, which is what the converter wrote its files under. */
+function pathFrom(folder: string, src: string): string {
+  try {
+    return decodeURIComponent(new URL(src, `book://x${folder}`).pathname)
+  } catch {
+    return ''
+  }
+}
+
+/** Leaves what is read: no scripts, no styles of the book's own, and pictures from the book alone. */
+export function clean(body: HTMLElement, folder = FOLDER): void {
+  const page = body.ownerDocument
+  body.querySelectorAll(ACTIVE).forEach((element) => element.remove())
+  // Many covers are a picture inside a drawing.
+  body.querySelectorAll('svg').forEach((svg) => {
+    const image = svg.querySelector('image')
+    if (!image) return
+    const img = page.createElement('img')
+    img.setAttribute('src', image.getAttribute('href') ?? image.getAttribute('xlink:href') ?? '')
+    svg.replaceWith(img)
+  })
+  body.querySelectorAll('*').forEach((element) => {
+    for (const { name, value } of [...element.attributes])
+      // shortcut: a book's own look goes, italics by class included; keep parts of it when missed.
+      if (
+        /^(on|style$|srcset$|srcdoc$|background$)/i.test(name) ||
+        /^\s*(java|vb)script:/i.test(value)
+      )
+        element.removeAttribute(name)
+  })
+  body.querySelectorAll('img').forEach((img) => {
+    const src = img.getAttribute('src') ?? ''
+    if (/^data:image\//i.test(src)) return
+    const path = pathFrom(folder, src)
+    const data = written.get(path)
+    if (data) {
+      const type = TYPES[/[^.]*$/.exec(path)![0].toLowerCase()] ?? ''
+      img.src = URL.createObjectURL(new Blob([data as Uint8Array<ArrayBuffer>], { type }))
+      return
+    }
+    // Not in the file: a picture beside a Markdown file, or one on the web.
+    const label = page.createElement('span')
+    label.className = 'no-picture'
+    label.textContent = img.alt
+    if (img.alt) img.replaceWith(label)
+    else img.remove()
+  })
+}
+
+const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html')
+
+/** The book as a page, and its own table of contents if it has one. */
+async function read(name: string, data: Uint8Array): Promise<[Document, OutlineEntry[], string]> {
+  const kind = /[^.]*$/.exec(name)![0].toLowerCase()
+  if (kind === 'epub' || kind === 'docx') {
+    if (isOldContainer(Buffer.from(data))) throw new Error('locked')
+    written.clear()
+    setInput(data)
+    const target = await convertToHtml(name, '')
+    const page = parse(new TextDecoder().decode(written.get(target)))
+    const outline = page.querySelector('meta[name="muni-outline"]')?.getAttribute('content')
+    return [page, outline ? JSON.parse(outline) : [], target]
+  }
+  const text = decodeText(data)
+  if (kind === 'txt') {
+    const page = parse('')
+    for (const line of text.split(/\r\n?|\n/)) {
+      const p = page.createElement('p')
+      p.textContent = line || '\u00a0'
+      p.className = 'line'
+      page.body.append(p)
+    }
+    return [page, [], FOLDER]
+  }
+  const tree = markdown.runSync(markdown.parse(fenceFrontMatter(text))) as Root
+  return [parse(toHtml(tree)), [], FOLDER]
+}
+
+const book = (): HTMLElement => document.getElementById('book')!
+let toc: (Entry & { target: Element })[] = []
+/** The texts of the book in order, and how many letters come before each. */
+let texts: Text[] = []
+let before: number[] = []
+let letters = 0
+let place: Place = { page: 0, pages: 1, letter: 0 }
+
+const width = (): number => document.documentElement.clientWidth
+const countPages = (): number =>
+  Math.max(1, Math.round(document.documentElement.scrollWidth / width()))
+const pageAt = (left: number): number => Math.floor((left + scrollX + 1) / width())
+
+function boxOf(text: Text, from = 0, to = text.length): DOMRect {
+  const range = document.createRange()
+  range.setStart(text, from)
+  range.setEnd(text, to)
+  return range.getBoundingClientRect()
+}
+
+/** The first number from 0 for which `test` holds; `end` if none. It holds for all after it. */
+function first(end: number, test: (n: number) => boolean): number {
+  let low = 0
+  while (low < end) {
+    const middle = (low + end) >> 1
+    if (test(middle)) end = middle
+    else low = middle + 1
+  }
+  return low
+}
+
+function letterOn(page: number): number {
+  const reaches = (box: DOMRect): boolean => pageAt(box.right - 2) >= page
+  const at = first(texts.length, (n) => reaches(boxOf(texts[n])))
+  if (at === texts.length) return letters
+  const text = texts[at]
+  return before[at] + first(text.length - 1, (n) => reaches(boxOf(text, 0, n + 1)))
+}
+
+function pageOf(letter: number): number {
+  const at = first(texts.length, (n) => before[n] + texts[n].length > letter)
+  if (at === texts.length) return countPages() - 1
+  const text = texts[at]
+  // White space at the end of a line has no box.
+  for (let n = letter - before[at]; n < text.length; n++) {
+    const box = boxOf(text, n, n + 1)
+    if (box.width) return pageAt(box.left)
+  }
+  return pageAt(boxOf(text).right - 2)
+}
+
+const post = (message: unknown): void => {
+  const { webkit } = window as unknown as {
+    webkit?: { messageHandlers: { muni: { postMessage: (message: unknown) => void } } }
+  }
+  webkit?.messageHandlers.muni.postMessage(message)
+}
+
+function show(page: number, letter?: number): void {
+  const pages = countPages()
+  page = Math.min(Math.max(page, 0), pages - 1)
+  scrollTo({ left: page * width(), behavior: 'instant' })
+  place = { page, pages, letter: letter ?? letterOn(page) }
+  post({ place })
+}
+
+let shownWidth = 0
+let shownHeight = 0
+let settle: ReturnType<typeof setTimeout> | undefined
+
+/** After the pages changed: back to the letter that was first, which stays the one to go back to. */
+const again = (): void => {
+  shownWidth = width()
+  shownHeight = innerHeight
+  show(pageOf(place.letter), place.letter)
+}
+
+function setStyle({ size, serif, theme }: Style): void {
+  const root = document.documentElement
+  root.style.setProperty('--size', `${size}px`)
+  root.dataset.theme = theme
+  root.classList.toggle('serif', serif)
+}
+
+const loaded = async (serif: boolean): Promise<void> => {
+  if (serif) await document.fonts.load('16px "Noto Serif KR Variable"', '가A').catch(() => [])
+  await document.fonts.ready
+}
+
+export async function open(
+  name: string,
+  url: string,
+  style: Style,
+  saved?: Place
+): Promise<Entry[]> {
+  const data = new Uint8Array(await (await fetch(url)).arrayBuffer())
+  const [page, outline, target] = await read(name, data)
+  clean(page.body, target)
+  setStyle(style)
+  book().replaceChildren(...page.body.childNodes)
+  await Promise.all([...book().querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
+  await loaded(style.serif)
+
+  const own = outline.flatMap(([title, level, chapter, fragment]) => {
+    const target = inChapter(chapter, fragment)
+    return target ? [{ title, level, target }] : []
+  })
+  toc = own.length
+    ? own
+    : [...book().querySelectorAll('h1,h2,h3')].map((target) => ({
+        title: target.textContent!.replace(/\s+/g, ' ').trim(),
+        level: Number(target.tagName[1]),
+        target
+      }))
+  toc = toc.filter(({ title }) => title)
+
+  const walker = document.createTreeWalker(book(), NodeFilter.SHOW_TEXT)
+  texts = []
+  before = []
+  letters = 0
+  while (walker.nextNode()) {
+    const text = walker.currentNode as Text
+    if (!text.data.trim() || !boxOf(text).width) continue
+    texts.push(text)
+    before.push(letters)
+    letters += text.length
+  }
+  shownWidth = width()
+  shownHeight = innerHeight
+  // The same pages as last time: the page itself, since one of pictures alone has no letter.
+  if (saved && saved.pages === countPages()) show(saved.page, saved.letter)
+  else show(saved ? pageOf(saved.letter) : 0)
+  return toc.map(({ title, level }) => ({ title, level }))
+}
+
+export async function restyle(style: Style): Promise<void> {
+  setStyle(style)
+  await loaded(style.serif)
+  again()
+}
+
+function inChapter(chapter: number, fragment: string): Element | null {
+  const section = document.getElementById(`muni-chapter-${chapter}`)
+  return (fragment && section?.querySelector(`[id="${CSS.escape(fragment)}"]`)) || section
+}
+
+const showElement = (element: Element): void =>
+  show(pageAt((element.getClientRects()[0] ?? element.getBoundingClientRect()).left))
+
+export const go = (entry: number): void => showElement(toc[entry].target)
+
+/** Whether a link is there, so that a tap on it does not turn the page. */
+export const isLink = (x: number, y: number): boolean =>
+  Boolean(document.elementFromPoint(x, y)?.closest('a[href]'))
+
+addEventListener('click', (event) => {
+  const href = (event.target as Element).closest?.('a[href]')?.getAttribute('href')
+  if (!href) return
+  event.preventDefault()
+  if (/^(https?|mailto):/i.test(href)) return post({ link: href })
+  if (!href.startsWith('#')) return
+  let id = href.slice(1)
+  try {
+    id = decodeURIComponent(id)
+  } catch {
+    // As it is written.
+  }
+  const chapter = /^muni-chapter-(\d+):(.*)$/.exec(id)
+  const target = chapter
+    ? inChapter(Number(chapter[1]), chapter[2])
+    : document.getElementById(id) || document.getElementById(`user-content-${id}`)
+  if (target) showElement(target)
+})
+
+addEventListener('scroll', () => {
+  clearTimeout(settle)
+  settle = setTimeout(() => {
+    // A turned screen scrolls too, before the pages are counted again.
+    if (width() !== shownWidth || innerHeight !== shownHeight) return
+    const page = Math.round(scrollX / width())
+    if (page !== place.page) place = { page, pages: countPages(), letter: letterOn(page) }
+    // Even if it is the same: the app counts ahead when a tap turns the page.
+    post({ place })
+  }, 100)
+})
+
+addEventListener('resize', () => {
+  if (texts.length) again()
+})

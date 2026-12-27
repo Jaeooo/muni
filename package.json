@@ -40,6 +40,7 @@
     "test:navigation": "node --test tests/document-navigation.test.cjs",
     "test:quick-open": "node --test tests/quick-open.test.cjs",
     "build:design": "node scripts/build-design-system.cjs",
+    "build:ios": "node scripts/build-ios-web.cjs",
     "build:quick-look": "node scripts/build-quick-look.cjs",
     "test:quick-look": "node --test tests/quick-look.test.cjs",
     "perf:fixtures": "node scripts/generate-performance-fixtures.cjs"
