@@ -1,6 +1,7 @@
 // The page that shows a book: it turns the file into HTML, lays it out in pages as wide as the
 // screen, and tells the app where the reader is. The app injects it into a world of its own, so
 // nothing in a book can reach it, and no script of a book ever runs.
+import './immediate'
 import '../../src/tauri/node/globals'
 import { toHtml } from 'hast-util-to-html'
 import rehypeKatex from 'rehype-katex'
@@ -310,6 +311,15 @@ function beginning(): Cover {
   return { text: book().innerText.slice(0, 600).trim() }
 }
 
+/** Its size is known, or it will not come. */
+const arrived = (img: HTMLImageElement): Promise<unknown> | undefined =>
+  img.complete
+    ? undefined
+    : new Promise((done) => {
+        img.addEventListener('load', done)
+        img.addEventListener('error', done)
+      })
+
 export async function open(
   name: string,
   url: string,
@@ -317,12 +327,15 @@ export async function open(
   saved?: Place
 ): Promise<{ toc: Entry[]; cover: Cover }> {
   const data = new Uint8Array(await (await fetch(url)).arrayBuffer())
+  post({ step: 'reading' })
   const [page, outline, target] = await read(name, data)
   document.getElementById('look')!.textContent = ownLook(page, target)
   clean(page.body, target)
   setStyle(style)
   book().replaceChildren(...page.body.childNodes)
-  await Promise.all([...book().querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
+  post({ step: 'pictures' })
+  await Promise.all([...book().querySelectorAll('img')].map(arrived))
+  post({ step: 'fonts' })
   await loaded(style.serif)
   fit()
 

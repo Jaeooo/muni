@@ -157,6 +157,10 @@ struct BookPage: UIViewRepresentable {
                     call(check) { [reader] in reader.check = (try? $0.get()) as? String ?? "no answer" }
                 }
                 #endif
+            } else if let step = body["step"] as? String {
+                #if DEBUG
+                reader.check = step
+                #endif
             } else if let link = (body["link"] as? String).flatMap(URL.init(string:)),
                 ["http", "https", "mailto"].contains(link.scheme?.lowercased())
             {

@@ -97,7 +97,12 @@ struct ReaderView: View {
                 BookPage(
                     book: book, shelf: shelf, reader: reader,
                     style: ReadingStyle(size: size, serif: serif, theme: theme))
-                if reader.pages == 0 { ProgressView() }
+                if reader.pages == 0 {
+                    ProgressView()
+                        #if DEBUG
+                        .accessibilityIdentifier("loading \(reader.check)")
+                        #endif
+                }
             }
         }
         .ignoresSafeArea()
