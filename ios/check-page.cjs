@@ -74,8 +74,15 @@ async function main() {
     run(`(() => {
       const { paddingTop, paddingBottom } = getComputedStyle(document.documentElement)
       const range = document.createRange()
-      range.selectNodeContents(document.body)
-      const boxes = [...range.getClientRects()].filter((b) => b.width && b.height < innerHeight / 2)
+      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      const all = []
+      while (texts.nextNode()) {
+        // Chromium draws the rows of a table whole but gives wrong places for them at a page's edge.
+        if (texts.currentNode.parentElement.closest('table')) continue
+        range.selectNodeContents(texts.currentNode)
+        all.push(...range.getClientRects())
+      }
+      const boxes = all.filter((b) => b.width && b.height < innerHeight / 2)
       const cut = boxes.filter((b) => b.top < parseFloat(paddingTop) - b.height / 10 ||
         b.bottom > innerHeight - parseFloat(paddingBottom) + b.height / 10 ||
         Math.floor((b.left + scrollX + 1) / innerWidth) !== Math.floor((b.right + scrollX - 1) / innerWidth))
@@ -100,7 +107,7 @@ async function main() {
   assert.match(cover.picture, /^data:image\/jpeg/)
   assert.equal(await run('document.documentElement.scrollWidth % innerWidth'), 0)
   assert.equal(await run('document.title'), '')
-  assert.equal(await run(`document.querySelectorAll('script,style').length`), 0)
+  assert.equal(await run(`document.querySelectorAll('script,body style').length`), 0)
   assert.ok(await run(`document.querySelector('img').naturalWidth === 2`), 'the cover is drawn')
   await run('muni.go(0)')
   assert.equal((await now()).page, 1)
@@ -156,7 +163,7 @@ async function main() {
 
   assert.deepEqual(
     (await open('읽기 좋은 문서.md', { ...STYLE, theme: 'dark' })).map((e) => e.title),
-    ['읽기 좋은 문서', '표와 코드', '수식', '긴 글']
+    ['읽기 좋은 문서', '표와 코드', '수식', '긴 표', '긴 글']
   )
   await shot('markdown-dark')
   checked += await whole()
@@ -170,14 +177,43 @@ async function main() {
   assert.equal(await run('muni.isTaken(100, 300)'), true)
   await wait(600)
   assert.equal(await run('muni.isTaken(100, 300)'), false)
-  assert.ok(await run(`document.querySelectorAll('math').length === 2`))
+  assert.ok(await run(`document.querySelectorAll('math').length === 5`))
   assert.ok(
     await run(
-      `[...document.querySelectorAll('table,pre')].every((e) => e.getBoundingClientRect().width <= innerWidth)`
+      `[...document.querySelectorAll('table,pre')].every((e) => [...e.getClientRects()].every((b) => b.width <= innerWidth))`
     )
+  )
+  const wide = await run(`[...document.querySelectorAll('td,math')].filter((e) =>
+    [e, ...(e.tagName === 'math' ? e.children : [])].flatMap((part) => [...part.getClientRects()]).some((b) =>
+      Math.floor((b.left + scrollX + 1) / innerWidth) !== Math.floor((b.right + scrollX - 1) / innerWidth)
+    )).length`)
+  const outside = await run(`[...document.querySelectorAll('p > math')].filter((math) => {
+    const room = math.parentElement.getClientRects()
+    return [...math.querySelectorAll('mi,mn,mo')].some((sign) => {
+      const b = sign.getBoundingClientRect()
+      return ![...room].some((r) => b.left >= r.left - 2 && b.right <= r.right + 2)
+    })
+  }).length`)
+  assert.equal(outside, 0, 'a formula is wider than its paragraph')
+  assert.equal(wide, 0, 'a table or a formula is wider than the page')
+  assert.equal(
+    await run(`[...document.querySelectorAll('table')].at(-1).style.fontSize`),
+    '',
+    'a table over two pages keeps its letters'
   )
   await open('짧은 메모.txt')
   assert.ok(place.pages > 1)
+
+  // A book keeps its own look only if it was made for this page.
+  const color = `getComputedStyle(document.querySelector('h1')).color`
+  for (const [mark, expected] of [
+    ['/* muni-book */', 'rgb(1, 2, 3)'],
+    ['', 'rgb(17, 17, 17)']
+  ]) {
+    writeFileSync(join(samples, 'look.epub'), await epub(1, 1, `${mark}h1 { color: rgb(1, 2, 3) }`))
+    await open('look.epub')
+    assert.equal(await run(color), expected)
+  }
 
   console.log(`${checked} lines, none cut`)
 

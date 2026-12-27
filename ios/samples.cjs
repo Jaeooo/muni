@@ -16,16 +16,17 @@ const SENTENCES = [
 const paragraph = (n) =>
   Array.from({ length: 5 }, (_, i) => SENTENCES[(n * 3 + i) % SENTENCES.length]).join(' ')
 
-async function epub(chapters, paragraphs) {
+async function epub(chapters, paragraphs, css = '') {
   const zip = new JSZip()
   const names = Array.from({ length: chapters }, (_, i) => `text/c${i + 1}.xhtml`)
   const xhtml = (body) =>
-    `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>${body}</body></html>`
+    `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title><link rel="stylesheet" href="../book.css"/></head><body>${body}</body></html>`
   zip.file('mimetype', 'application/epub+zip')
   zip.file(
     'META-INF/container.xml',
     '<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>'
   )
+  zip.file('OEBPS/book.css', css)
   zip.file('OEBPS/images/cover.png', Buffer.from(PNG, 'base64'))
   zip.file(
     'OEBPS/text/cover.xhtml',
@@ -73,6 +74,10 @@ ${paragraph(1)}
 | 글자 크기 | 본문의 크기를 바꾼다 | 18 |
 | 명조 | 책과 비슷한 글꼴을 쓴다 | 켬 |
 
+| 주소 | 뜻 |
+| --- | --- |
+| ${'example'.repeat(12)} | 아주 긴 낱말 |
+
 \`\`\`js
 const page = Math.round(scrollX / innerWidth) // 지금 보고 있는 쪽을 셈한다
 \`\`\`
@@ -84,6 +89,20 @@ const page = Math.round(scrollX / innerWidth) // 지금 보고 있는 쪽을 셈
 $
 \\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}
 $
+
+| 양 | 식 | 다른 꼴 |
+| --- | --- | --- |
+| 합 | $\\sum_{k=1}^{n} k = \\frac{n(n+1)}{2}$ | $1 + 2 + 3 + \\cdots + (n-1) + n$ |
+
+$$
+(a+b+c)^2 = a^2 + b^2 + c^2 + 2ab + 2bc + 2ca = a(a+2b) + b(b+2c) + c(c+2a)
+$$
+
+## 긴 표
+
+| 번호 | 문장 |
+| --- | --- |
+${Array.from({ length: 40 }, (_, n) => `| ${n + 1} | ${SENTENCES[n % 5]} |`).join('\n')}
 
 ## 긴 글
 

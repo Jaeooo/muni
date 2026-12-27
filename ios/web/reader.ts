@@ -105,6 +105,16 @@ export function clean(body: HTMLElement, folder = FOLDER): void {
   })
 }
 
+/** The look of a book that was made for Muni; its style sheet says so. Others get the app's own. */
+const OWN_LOOK = '/* muni-book */'
+
+function ownLook(page: Document, folder: string): string {
+  const href = page.querySelector('link[rel="stylesheet"]')?.getAttribute('href')
+  const data = href && written.get(pathFrom(folder, href))
+  const css = data ? new TextDecoder().decode(data) : ''
+  return css.startsWith(OWN_LOOK) ? css : ''
+}
+
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html')
 
 /** The book as a page, and its own table of contents if it has one. */
@@ -199,12 +209,67 @@ function show(page: number, letter?: number): void {
   post({ place })
 }
 
+/** How much wider than its room each element is, 1 being as wide. */
+function crowding(elements: Element[], widthOf: (element: Element) => number): number[] {
+  return elements.map((element) => {
+    let block = element.parentElement!
+    while (getComputedStyle(block).display.startsWith('inline')) block = block.parentElement!
+    const { paddingLeft, paddingRight } = getComputedStyle(block)
+    return (
+      widthOf(element) / (block.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight))
+    )
+  })
+}
+
+/** The boxes around a formula may be narrower or wider than what is in them: this takes it all. */
+function formulaWidth(math: Element): number {
+  const parts = [...math.querySelectorAll('mi,mn,mo,mtext,mspace,.boxed')].map((part) =>
+    part.getBoundingClientRect()
+  )
+  return Math.max(...parts.map((b) => b.right)) - Math.min(...parts.map((b) => b.left))
+}
+
+const tableWidth = (table: Element): number => table.getBoundingClientRect().width
+
+/** Formulas do not break into lines: they, and the tables they are in, shrink to the page. */
+function fit(): void {
+  const tables = [...book().querySelectorAll('table')]
+  const formulas = [...book().querySelectorAll<HTMLElement>('math')]
+  for (const { style } of [...tables, ...formulas]) style.fontSize = style.overflowWrap = ''
+  // One long page of the same width: what is cut by the end of a page measures wrong.
+  const { style: root } = document.documentElement
+  root.columnWidth = 'auto'
+  // Twice, as the space around cells and signs does not shrink with the letters.
+  const shrink = (
+    elements: HTMLElement[],
+    widthOf: (element: Element) => number,
+    size: number,
+    least: number
+  ): void => {
+    const scale = elements.map(() => 1)
+    for (let turn = 0; turn < 2; turn++)
+      crowding(elements, widthOf).forEach((by, i) => {
+        if (by <= 1.001) return
+        scale[i] = Math.max(least, (scale[i] / by) * 0.98)
+        elements[i].style.fontSize = `${size * scale[i]}em`
+      })
+  }
+  shrink(tables, tableWidth, 0.82, 0.6)
+  // Still too wide with small letters: words break, too.
+  crowding(tables, tableWidth).forEach((by, i) => {
+    if (by > 1.001) tables[i].style.overflowWrap = 'anywhere'
+  })
+  shrink(formulas, formulaWidth, 1, 0.4)
+  root.columnWidth = ''
+}
+
 let shownWidth = 0
 let shownHeight = 0
 let settle: ReturnType<typeof setTimeout> | undefined
 
 /** After the pages changed: back to the letter that was first, which stays the one to go back to. */
 const again = (): void => {
+  fit()
   shownWidth = width()
   shownHeight = innerHeight
   show(pageOf(place.letter), place.letter)
@@ -253,11 +318,13 @@ export async function open(
 ): Promise<{ toc: Entry[]; cover: Cover }> {
   const data = new Uint8Array(await (await fetch(url)).arrayBuffer())
   const [page, outline, target] = await read(name, data)
+  document.getElementById('look')!.textContent = ownLook(page, target)
   clean(page.body, target)
   setStyle(style)
   book().replaceChildren(...page.body.childNodes)
   await Promise.all([...book().querySelectorAll('img')].map((img) => img.decode().catch(() => {})))
   await loaded(style.serif)
+  fit()
 
   const own = outline.flatMap(([title, level, chapter, fragment]) => {
     const target = inChapter(chapter, fragment)

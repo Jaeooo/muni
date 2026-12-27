@@ -129,7 +129,7 @@ pre {
   font-family: ui-monospace, Menlo, Consolas, monospace;
   font-size: 0.82em;
 }
-/* A page cannot scroll sideways, so long lines and wide tables fold. */
+/* A page cannot scroll sideways, so long lines fold. */
 pre {
   margin: 0 0 1em;
   padding: 0.8em 1em;
@@ -146,6 +146,8 @@ table {
   width: 100%;
   margin: 0 0 1em;
   border-collapse: collapse;
+  /* Words stay whole; the script makes the letters of a wide table smaller. */
+  overflow-wrap: break-word;
   font-size: 0.82em;
   line-height: 1.5;
 }
@@ -166,4 +168,5 @@ hr {
 }
 math[display='block'] {
   margin: 1em 0;
+  break-inside: avoid;
 }
