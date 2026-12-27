@@ -72,6 +72,8 @@ final class EdgeTests: AppTests {
         let start = Date.now
         wait(for: "1 / ", timeout: 90)
         print("A long book: \(page.label) in \(Date.now.timeIntervalSince(start)) s")
+        sleep(5)
+        print("A long book: \(page.value ?? "")")
         tap(0.5)
         app.buttons["목차"].tap()
         app.buttons["5장. 강가의 아침"].tap()

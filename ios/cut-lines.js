@@ -12,11 +12,12 @@ while (texts.nextNode()) {
 }
 const lines = boxes.filter((b) => b.width && b.height < innerHeight / 2)
 const pageOf = (x) => Math.floor((x + scrollX) / innerWidth)
-// The box of a letter may be a little higher than its line.
+// The box of a letter may be a little higher than its line, a small one in a formula by a pixel.
+const spare = (b) => Math.max(2, b.height / 10)
 const cut = lines.filter(
   (b) =>
-    b.top < parseFloat(paddingTop) - b.height / 10 ||
-    b.bottom > innerHeight - parseFloat(paddingBottom) + b.height / 10 ||
+    b.top < parseFloat(paddingTop) - spare(b) ||
+    b.bottom > innerHeight - parseFloat(paddingBottom) + spare(b) ||
     pageOf(b.left + 1) !== pageOf(b.right - 1)
 )
 const place = (b) => [b.left + scrollX, b.top, b.width, b.height].map(Math.round).join(' ')

@@ -311,6 +311,9 @@ function beginning(): Cover {
   return { text: book().innerText.slice(0, 600).trim() }
 }
 
+/** For the UI test: how far a book that is being opened has come, and when. */
+const step = (name: string): void => post({ step: `${name} ${Math.round(performance.now())}` })
+
 /** Its size is known, or it will not come. */
 const arrived = (img: HTMLImageElement): Promise<unknown> | undefined =>
   img.complete
@@ -327,17 +330,20 @@ export async function open(
   saved?: Place
 ): Promise<{ toc: Entry[]; cover: Cover }> {
   const data = new Uint8Array(await (await fetch(url)).arrayBuffer())
-  post({ step: 'reading' })
+  step('reading')
   const [page, outline, target] = await read(name, data)
   document.getElementById('look')!.textContent = ownLook(page, target)
   clean(page.body, target)
   setStyle(style)
+  step('placing')
   book().replaceChildren(...page.body.childNodes)
-  post({ step: 'pictures' })
+  step('pictures')
   await Promise.all([...book().querySelectorAll('img')].map(arrived))
-  post({ step: 'fonts' })
+  step('fonts')
   await loaded(style.serif)
+  step('fitting')
   fit()
+  step('contents')
 
   const own = outline.flatMap(([title, level, chapter, fragment]) => {
     const target = inChapter(chapter, fragment)
@@ -352,6 +358,7 @@ export async function open(
       }))
   toc = toc.filter(({ title }) => title)
 
+  step('letters')
   const walker = document.createTreeWalker(book(), NodeFilter.SHOW_TEXT)
   texts = []
   before = []
@@ -365,10 +372,14 @@ export async function open(
   }
   shownWidth = width()
   shownHeight = innerHeight
+  step('page')
   // The same pages as last time: the page itself, since one of pictures alone has no letter.
   if (saved && saved.pages === countPages()) show(saved.page, saved.letter)
   else show(saved ? pageOf(saved.letter) : 0)
-  return { toc: toc.map(({ title, level }) => ({ title, level })), cover: beginning() }
+  step('cover')
+  const cover = beginning()
+  step('done')
+  return { toc: toc.map(({ title, level }) => ({ title, level })), cover }
 }
 
 export async function restyle(style: Style): Promise<void> {
