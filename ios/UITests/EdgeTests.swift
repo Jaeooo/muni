@@ -17,8 +17,7 @@ final class EdgeTests: AppTests {
                 keep("\(name) \(size)")
                 let upright = page.label
                 XCUIDevice.shared.orientation = .landscapeLeft
-                expectation(for: NSPredicate(format: "label != %@", upright), evaluatedWith: page)
-                waitForExpectations(timeout: 30)
+                XCTAssertTrue(page(becomes: NSPredicate(format: "label != %@", upright)))
                 expectWholeLines()
                 keep("\(name) \(size) wide")
                 close()
@@ -27,9 +26,8 @@ final class EdgeTests: AppTests {
     }
 
     private func expectWholeLines() {
-        let whole = expectation(for: NSPredicate(format: "value BEGINSWITH '0 of '"), evaluatedWith: page)
-        let result = XCTWaiter.wait(for: [whole], timeout: 30)
-        XCTAssertEqual(result, .completed, "\(page.value ?? "no page")")
+        let whole = page(becomes: NSPredicate(format: "value BEGINSWITH '0 of '"))
+        XCTAssertTrue(whole, "\(page.value ?? "no page")")
     }
 
     func testTheSamePlaceAfterTurningThePhone() {
@@ -44,8 +42,7 @@ final class EdgeTests: AppTests {
         sleep(1)
         let place = page.label
         XCUIDevice.shared.orientation = .landscapeLeft
-        expectation(for: NSPredicate(format: "label != %@", place), evaluatedWith: page)
-        waitForExpectations(timeout: 30)
+        XCTAssertTrue(page(becomes: NSPredicate(format: "label != %@", place)))
         XCUIDevice.shared.orientation = .portrait
         wait(for: place)
     }
@@ -78,8 +75,7 @@ final class EdgeTests: AppTests {
         tap(0.5)
         app.buttons["목차"].tap()
         app.buttons["5장. 강가의 아침"].tap()
-        expectation(for: NSPredicate(format: "NOT label BEGINSWITH '1 / '"), evaluatedWith: page)
-        waitForExpectations(timeout: 30)
+        XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '1 / '")))
     }
 
     func testFilesThatCannotBeRead() {

@@ -22,8 +22,7 @@ final class ReadingTests: AppTests {
         app.buttons["목차"].tap()
         keep("contents")
         app.buttons["3장. 강가의 아침"].tap()
-        expectation(for: NSPredicate(format: "NOT label BEGINSWITH '2 / '"), evaluatedWith: page)
-        waitForExpectations(timeout: 10)
+        XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '2 / '")))
         let place = page.label
 
         tap(0.5)

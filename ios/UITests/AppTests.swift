@@ -19,13 +19,16 @@ class AppTests: XCTestCase {
     }
 
     func wait(for start: String, timeout: Double = 30) {
-        let there = expectation(for: NSPredicate(format: "label BEGINSWITH %@", start), evaluatedWith: page)
-        let result = XCTWaiter.wait(for: [there], timeout: timeout)
-        if result == .completed { return }
+        if page(becomes: NSPredicate(format: "label BEGINSWITH %@", start), timeout: timeout) { return }
         // Where it stopped, if the book is still being opened.
         let loading = app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH 'loading'")).firstMatch
         XCTFail("No page \(start): \(page.exists ? page.label : loading.exists ? loading.identifier : "nothing")")
+    }
+
+    func page(becomes predicate: NSPredicate, timeout: Double = 30) -> Bool {
+        let there = XCTNSPredicateExpectation(predicate: predicate, object: page)
+        return XCTWaiter.wait(for: [there], timeout: timeout) == .completed
     }
 
     func tap(_ x: Double) {
