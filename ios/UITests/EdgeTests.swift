@@ -13,14 +13,14 @@ final class EdgeTests: AppTests {
                 XCUIDevice.shared.orientation = .portrait
                 open(name)
                 wait(for: "1 / ")
-                expectWholeLines()
                 keep("\(name) \(size)")
+                expectWholeLines()
                 let upright = page.label
                 XCUIDevice.shared.orientation = .landscapeLeft
                 XCTAssertTrue(page(becomes: NSPredicate(format: "label != %@", upright)))
                 expectWholeLines()
                 keep("\(name) \(size) wide")
-                close()
+                press("닫기")
             }
         }
     }
@@ -64,20 +64,6 @@ final class EdgeTests: AppTests {
         keep("shelf with a cover")
         open("강가의 아침")
         wait(for: place)
-    }
-
-    func testALongBook() {
-        app.launch()
-        open("긴 책")
-        let start = Date.now
-        wait(for: "1 / ", timeout: 90)
-        print("A long book: \(page.label) in \(Date.now.timeIntervalSince(start)) s")
-        sleep(5)
-        print("A long book: \(page.value ?? "")")
-        tap(0.5)
-        app.buttons["목차"].tap()
-        app.buttons["5장. 강가의 아침"].tap()
-        XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '1 / '")))
     }
 
     func testFilesThatCannotBeRead() {

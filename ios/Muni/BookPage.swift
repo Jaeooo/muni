@@ -35,9 +35,10 @@ struct BookPage: UIViewRepresentable {
         let tap = UITapGestureRecognizer(target: owner, action: #selector(Coordinator.tapped))
         tap.delegate = owner
         view.addGestureRecognizer(tap)
+        view.scrollView.panGestureRecognizer.addTarget(owner, action: #selector(Coordinator.dragged))
         owner.view = view
         reader.turn = { [weak owner] in owner?.turn($0) }
-        reader.go = { [weak owner] in owner?.call("muni.go(entry); return true", ["entry": $0]) }
+        reader.go = { [weak owner] in owner?.go($0) }
         view.load(URLRequest(url: URL(string: "muni://reader/reader.html")!))
         return view
     }
@@ -62,6 +63,8 @@ struct BookPage: UIViewRepresentable {
         /// The style that the page has; nil until the book is open.
         private var shown: ReadingStyle?
         weak var view: WKWebView?
+        /// The page that a tap is turning to. What the page tells on the way there is not a place.
+        private var turning: (page: Int, until: Date)?
 
         init(_ page: BookPage) {
             (book, shelf, reader, style) = (page.book, page.shelf, page.reader, page.style)
@@ -79,12 +82,22 @@ struct BookPage: UIViewRepresentable {
             call("await muni.restyle(style); return true", ["style": style.values])
         }
 
+        func go(_ entry: Int) {
+            turning = nil
+            call("muni.go(entry); return true", ["entry": entry])
+        }
+
         func turn(_ by: Int) {
             guard let scroll = view?.scrollView, scroll.bounds.width > 0 else { return }
             let page = min(max(reader.page + by, 0), reader.pages - 1)
             // At once, so that a second tap during the turn goes one page further.
             reader.page = page
+            turning = (page, .now + 2)
             scroll.setContentOffset(CGPoint(x: Double(page) * scroll.bounds.width, y: 0), animated: true)
+        }
+
+        @objc func dragged(_ pan: UIPanGestureRecognizer) {
+            if pan.state == .began { turning = nil }
         }
 
         @objc func tapped(_ tap: UITapGestureRecognizer) {
@@ -149,6 +162,8 @@ struct BookPage: UIViewRepresentable {
         func userContentController(_ content: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
             if let place = body["place"] as? [String: Any] {
+                if let turning, turning.until > .now, place["page"] as? Int != turning.page { return }
+                turning = nil
                 reader.page = place["page"] as? Int ?? 0
                 reader.pages = place["pages"] as? Int ?? 1
                 shelf.keep(place, of: book)

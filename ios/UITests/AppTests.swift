@@ -35,9 +35,12 @@ class AppTests: XCTestCase {
         app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
     }
 
-    func close() {
+    /// Brings the controls and presses one of them.
+    func press(_ control: String) {
         tap(0.5)
-        app.buttons["닫기"].tap()
+        let button = app.buttons[control]
+        XCTAssertTrue(button.waitForExistence(timeout: 30), "no \(control)")
+        button.tap()
     }
 
     func keep(_ name: String) {

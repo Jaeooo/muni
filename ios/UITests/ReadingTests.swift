@@ -18,15 +18,13 @@ final class ReadingTests: AppTests {
         tap(0.1)
         wait(for: "2 / ")
 
-        tap(0.5)
-        app.buttons["목차"].tap()
+        press("목차")
         keep("contents")
         app.buttons["3장. 강가의 아침"].tap()
         XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '2 / '")))
         let place = page.label
 
-        tap(0.5)
-        app.buttons["보기"].tap()
+        press("보기")
         app.buttons["명조"].tap()
         app.buttons["종이"].tap()
         keep("style")
@@ -47,9 +45,21 @@ final class ReadingTests: AppTests {
             keep(name)
             tap(0.9)
             wait(for: "2 / ")
-            tap(0.5)
-            app.buttons["닫기"].tap()
+            press("닫기")
         }
+    }
+
+    /// Taps that come while the page is still turning count, too.
+    func testManyTaps() {
+        app.launch()
+        open("강가의 아침")
+        wait(for: "1 / ")
+        for _ in 1...8 { tap(0.9) }
+        wait(for: "9 / ")
+        sleep(3)
+        XCTAssertTrue(page.label.hasPrefix("9 / "), page.label)
+        for _ in 1...3 { tap(0.1) }
+        wait(for: "6 / ")
     }
 
     func testAPDFIsMadeLargerAndTurned() {

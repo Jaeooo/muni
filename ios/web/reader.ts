@@ -260,7 +260,9 @@ function fit(): void {
   crowding(tables, tableWidth).forEach((by, i) => {
     if (by > 1.001) tables[i].style.overflowWrap = 'anywhere'
   })
-  shrink(formulas, formulaWidth, 1, 0.4)
+  // Down to letters of 9 pixels.
+  const size = parseFloat(root.getPropertyValue('--size'))
+  shrink(formulas, formulaWidth, 1, Math.min(0.4, 9 / size))
   root.columnWidth = ''
 }
 

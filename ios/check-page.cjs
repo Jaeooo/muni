@@ -147,6 +147,11 @@ async function main() {
   await shot('markdown-dark')
   checked += await whole()
   assert.match(cover.text, /^읽기 좋은 문서/)
+  for (const size of [14, 30]) {
+    await run(`muni.restyle(${JSON.stringify({ size, serif: false, theme: 'dark' })})`)
+    checked += await whole()
+  }
+  await run(`muni.restyle(${JSON.stringify(STYLE)})`)
   assert.equal(await run('muni.isTaken(100, 300)'), false)
   await run(`getSelection().selectAllChildren(document.querySelector('p'))`)
   await wait(50)
