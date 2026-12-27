@@ -1,0 +1,67 @@
+# Sends the iOS app to TestFlight when a tag like `ios-1` is pushed. ios/README.md tells which
+# secrets it needs.
+name: iOS TestFlight
+on:
+  push:
+    tags: ['ios-*']
+permissions:
+  contents: read
+concurrency:
+  group: ios-testflight
+jobs:
+  upload:
+    runs-on: macos-26
+    timeout-minutes: 40
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - name: Check that the secrets are there
+        env:
+          KEY: ${{ secrets.ASC_KEY }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in KEY KEY_ID ISSUER_ID TEAM_ID; do
+            [ -n "${!name}" ] || { echo "::error::The secret for $name is missing. See ios/README.md."; exit 1; }
+          done
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:ios
+      - run: brew install xcodegen && xcodegen --spec ios/project.yml
+      - name: Build
+        run: |
+          # Signed when it is exported, so no development certificate is made on every run.
+          xcodebuild archive -project ios/Muni.xcodeproj -scheme Muni -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/Muni.xcarchive" CODE_SIGNING_ALLOWED=NO \
+            CURRENT_PROJECT_VERSION=${{ github.run_number }}.${{ github.run_attempt }}
+          app="$RUNNER_TEMP/Muni.xcarchive/Products/Applications/Muni.app"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test -f "$app/web/reader.js"
+      - name: Sign and upload
+        env:
+          KEY: ${{ secrets.ASC_KEY }}
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # altool looks for the key in this folder.
+          keys="$HOME/.appstoreconnect/private_keys"
+          trap 'rm -rf "$keys"' EXIT
+          mkdir -p "$keys"
+          (umask 077; printf '%s\n' "$KEY" > "$keys/AuthKey_$KEY_ID.p8")
+          options="$RUNNER_TEMP/options.plist"
+          plutil -create xml1 "$options"
+          plutil -insert method -string app-store-connect "$options"
+          plutil -insert destination -string export "$options"
+          plutil -insert signingStyle -string automatic "$options"
+          plutil -insert teamID -string "$TEAM_ID" "$options"
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Muni.xcarchive" \
+            -exportPath "$RUNNER_TEMP/export" -exportOptionsPlist "$options" -allowProvisioningUpdates \
+            -authenticationKeyPath "$keys/AuthKey_$KEY_ID.p8" -authenticationKeyID "$KEY_ID" \
+            -authenticationKeyIssuerID "$ISSUER_ID"
+          xcrun altool --upload-app --type ios --file "$RUNNER_TEMP/export/Muni.ipa" \
+            --apiKey "$KEY_ID" --apiIssuer "$ISSUER_ID"
