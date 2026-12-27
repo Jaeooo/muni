@@ -119,6 +119,19 @@ async function write(folder) {
     Array.from({ length: 60 }, (_, n) => `${n + 1}. ${SENTENCES[n % 5]}`).join('\n')
   )
   put('알파.pdf', pdf(5))
+  put('긴 책.epub', await epub(40, 120))
+  put('깨진 책.epub', 'not a book')
+  put('깨진 문서.pdf', 'not a document')
+  put(
+    '꾸민 책.epub',
+    await epub(
+      2,
+      4,
+      `/* muni-book */
+h1 { padding: .4em .6em; border-radius: 8px; background: #12395a; color: #fff; }
+p { padding: .6em .8em; border: 1.5px solid #12395a; border-radius: 8px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }`
+    )
+  )
 }
 
 module.exports = { epub, write }

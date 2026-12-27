@@ -152,6 +152,11 @@ struct BookPage: UIViewRepresentable {
                 reader.page = place["page"] as? Int ?? 0
                 reader.pages = place["pages"] as? Int ?? 1
                 shelf.keep(place, of: book)
+                #if DEBUG
+                if let check = ProcessInfo.processInfo.environment["CHECK"] {
+                    call(check) { [reader] in reader.check = (try? $0.get()) as? String ?? "no answer" }
+                }
+                #endif
             } else if let link = (body["link"] as? String).flatMap(URL.init(string:)),
                 ["http", "https", "mailto"].contains(link.scheme?.lowercased())
             {

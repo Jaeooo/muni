@@ -1,17 +1,6 @@
 import XCTest
 
-/// Reads the books of ios/samples.cjs, which must be in ios/build/samples.
-final class ReadingTests: XCTestCase {
-    private let app = XCUIApplication()
-    private var page: XCUIElement { app.staticTexts["page"] }
-
-    override func setUp() {
-        continueAfterFailure = false
-        let samples = URL(filePath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().appending(path: "build/samples")
-        app.launchArguments = ["-samples", samples.path]
-    }
-
+final class ReadingTests: AppTests {
     func testABookIsReadAndOpensWhereItWas() {
         app.launch()
         keep("shelf")
@@ -64,25 +53,25 @@ final class ReadingTests: XCTestCase {
         }
     }
 
-    private func open(_ name: String) {
-        let book = app.buttons[name]
-        XCTAssertTrue(book.waitForExistence(timeout: 20))
-        book.tap()
+    func testAPDFIsMadeLargerAndTurned() {
+        app.launch()
+        open("알파")
+        wait(for: "1 / 5")
+        app.swipeLeft()
+        wait(for: "2 / 5")
+        app.pinch(withScale: 2, velocity: 2)
+        keep("pdf larger")
+        app.pinch(withScale: 0.3, velocity: -2)
+        tap(0.9)
+        wait(for: "3 / 5")
     }
 
-    private func wait(for start: String) {
-        expectation(for: NSPredicate(format: "label BEGINSWITH %@", start), evaluatedWith: page)
-        waitForExpectations(timeout: 20)
-    }
-
-    private func tap(_ x: Double) {
-        app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.5)).tap()
-    }
-
-    private func keep(_ name: String) {
-        let picture = XCTAttachment(screenshot: app.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
+    func testABookMadeForMuniKeepsItsLook() {
+        app.launch()
+        open("꾸민 책")
+        wait(for: "1 / ")
+        tap(0.9)
+        wait(for: "2 / ")
+        keep("own look")
     }
 }

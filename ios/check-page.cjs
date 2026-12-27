@@ -67,32 +67,11 @@ async function main() {
       `(() => { const r = document.caretRangeFromPoint(40, 80); return r.startContainer.data?.slice(r.startOffset, r.startOffset + 12) })()`
     )
 
-  /** Every line of the book is whole: between the margins of its page, none cut at an edge. 
-
-   * The box of a letter may be a little higher than its line. */
-  const lines = () =>
-    run(`(() => {
-      const { paddingTop, paddingBottom } = getComputedStyle(document.documentElement)
-      const range = document.createRange()
-      const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
-      const all = []
-      while (texts.nextNode()) {
-        // Chromium draws the rows of a table whole but gives wrong places for them at a page's edge.
-        if (texts.currentNode.parentElement.closest('table')) continue
-        range.selectNodeContents(texts.currentNode)
-        all.push(...range.getClientRects())
-      }
-      const boxes = all.filter((b) => b.width && b.height < innerHeight / 2)
-      const cut = boxes.filter((b) => b.top < parseFloat(paddingTop) - b.height / 10 ||
-        b.bottom > innerHeight - parseFloat(paddingBottom) + b.height / 10 ||
-        Math.floor((b.left + scrollX + 1) / innerWidth) !== Math.floor((b.right + scrollX - 1) / innerWidth))
-      return { all: boxes.length, cut: cut.length, which: cut.slice(0, 8).map((b) => [b.left + scrollX, b.top, b.width, b.height].map(Math.round).join(' ')) }
-    })()`)
+  const cutLines = readFileSync(join(__dirname, 'cut-lines.js'), 'utf8')
   const whole = async () => {
-    const { all, cut, which } = await lines()
-    assert.ok(all > 20)
-    assert.equal(cut, 0, `${cut} of ${all} lines are cut: ${which}`)
-    return all
+    const result = await run(`(() => {${cutLines}})()`)
+    assert.match(result, /^0 of \d{2,} lines/)
+    return Number(result.split(' ')[2])
   }
 
   const toc = await open('강가의 아침.epub')

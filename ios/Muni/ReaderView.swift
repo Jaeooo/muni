@@ -46,6 +46,10 @@ final class Reader {
     var contents: [Entry] = []
     var controls = false
     var problem: String?
+    #if DEBUG
+    /// What the UI test's own look at the page found.
+    var check = ""
+    #endif
     /// One page on (1) or back (-1).
     @ObservationIgnored var turn: (Int) -> Void = { _ in }
     /// To an entry of the table of contents.
@@ -107,6 +111,9 @@ struct ReaderView: View {
                     .foregroundStyle(.secondary)
                     .padding(.bottom, 8)
                     .accessibilityIdentifier("page")
+                    #if DEBUG
+                    .accessibilityValue(reader.check)
+                    #endif
                     .allowsHitTesting(false)
             }
         }

@@ -12,6 +12,10 @@ jobs:
   test:
     runs-on: macos-26
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [ReadingTests, EdgeTests]
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
@@ -30,15 +34,15 @@ jobs:
             const phones = Object.entries(devices).filter(([name]) => name.includes("iOS")).flatMap(([, list]) => list)
             console.log(phones.filter(({ name }) => name.startsWith("iPhone")).at(-1).udid)')
           set -o pipefail
-          xcodebuild test -project ios/Muni.xcodeproj -scheme Muni -destination "id=$phone" \
-            -resultBundlePath ios/build/result.xcresult CODE_SIGNING_ALLOWED=NO | tee ios/build/xcode.log | grep -E "error:|warning: .*ios/|Test Case|\*\*"
+          xcodebuild test -project ios/Muni.xcodeproj -scheme Muni -only-testing:UITests/${{ matrix.tests }} -destination "id=$phone" \
+            -resultBundlePath ios/build/result.xcresult CODE_SIGNING_ALLOWED=NO | tee ios/build/xcode.log | grep -E "error:|warning: .*ios/|Test Case|A long book|\*\*"
       - name: Take the pictures out
         if: always()
         run: xcrun xcresulttool export attachments --path ios/build/result.xcresult --output-path ios/build/pictures
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures
+          name: ${{ matrix.tests }}
           path: |
             ios/build/pictures
             ios/build/xcode.log
