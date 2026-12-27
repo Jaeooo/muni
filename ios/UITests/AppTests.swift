@@ -44,7 +44,7 @@ class AppTests: XCTestCase {
     }
 
     func keep(_ name: String) {
-        let picture = XCTAttachment(screenshot: app.screenshot())
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name
         picture.lifetime = .keepAlways
         add(picture)

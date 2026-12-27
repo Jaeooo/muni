@@ -27,7 +27,7 @@ xcodegen --spec ios/project.yml
 open ios/Muni.xcodeproj
 ```
 
-`ios` 브랜치를 GitHub에 올리면 `.github/workflows/ios.yml`이 시뮬레이터에서 앱을 시험하고 화면을 찍어 `pictures`로 남긴다. 시험에 쓰는 책은 `node ios/samples.cjs ios/build/samples`로 만든다.
+`ios` 브랜치를 GitHub에 올리면 `.github/workflows/ios.yml`이 시뮬레이터에서 앱을 시험하고, 찍은 화면과 기록을 시험 묶음의 이름(`ReadingTests` 등)으로 남긴다. 시험에 쓰는 책은 `node ios/samples.cjs ios/build/samples`로 만든다.
 
 Windows에서는 `web/`만 시험할 수 있다. `npm run build:ios` 다음에 `npx electron ios/check-page.cjs`를 실행한다.
 
