@@ -11,15 +11,18 @@ const assets = join(__dirname, 'Muni/Assets.xcassets')
 
 // The cover of a book: its ground from top to bottom, the ribbon from its light end to its deep end,
 // and the shade and the light of the groove beside the spine.
-const PAPER = { ground: ['#fdfbf6', '#f3eee3'], shade: '#6b5f486b', light: '#ffffff' }
-const INK = { ...PAPER, ribbon: ['#6a6a6f', '#2b2b2e', '#111112'] }
+const INK = {
+  ground: ['#fdfbf6', '#f3eee3'],
+  shade: '#6b5f486b',
+  light: '#ffffff',
+  ribbon: ['#6a6a6f', '#2b2b2e', '#111112']
+}
 const NIGHT = {
   ground: ['#2c2c2c', '#0f0f0f'],
   shade: '#000000b3',
   light: '#ffffff2e',
   ribbon: ['#ffffff', '#ececec', '#c4c4c4']
 }
-const RED = { ...PAPER, ribbon: ['#ff8a66', '#ee4527', '#a81f12'] }
 
 /** Runs in the page and gives the finished drawing to its canvas. */
 function draw({ ground, shade, light, ribbon }) {
@@ -185,7 +188,6 @@ app
     // The first icon turns dark together with the home screen.
     save('AppIcon', await icon(INK), night)
     save('AppIcon-Dark', night)
-    save('AppIcon-Red', await icon(RED))
     app.exit()
   })
   .catch((error) => {

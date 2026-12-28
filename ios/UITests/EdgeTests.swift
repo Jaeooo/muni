@@ -91,7 +91,7 @@ final class EdgeTests: AppTests {
         XCTAssertTrue(picker.waitForExistence(timeout: 30))
         picker.tap()
         // One change only: the simulator cannot show what iOS says about it, and refuses the next.
-        let icon = app.buttons["빨강"]
+        let icon = app.buttons["다크"]
         XCTAssertTrue(icon.waitForExistence(timeout: 30))
         icon.tap()
         let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: icon)

@@ -4,13 +4,11 @@ import SwiftUI
 private enum AppIcon: String, CaseIterable {
     case ink = "AppIcon"
     case dark = "AppIcon-Dark"
-    case red = "AppIcon-Red"
 
     var label: String {
         switch self {
         case .ink: "먹색"
         case .dark: "다크"
-        case .red: "빨강"
         }
     }
 
