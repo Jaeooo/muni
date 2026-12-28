@@ -67,11 +67,19 @@ final class EdgeTests: AppTests {
 
     func testAnotherIcon() {
         app.launch()
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        keep("home light")
+        XCUIDevice.shared.appearance = .dark
+        sleep(4)
+        keep("home dark")
+        XCUIDevice.shared.appearance = .light
+        app.activate()
         let picker = app.buttons["앱 아이콘"]
         XCTAssertTrue(picker.waitForExistence(timeout: 30))
         picker.tap()
         // One change only: the simulator cannot show what iOS says about it, and refuses the next.
-        let icon = app.buttons["노을"]
+        let icon = app.buttons["빨강"]
         XCTAssertTrue(icon.waitForExistence(timeout: 30))
         icon.tap()
         let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: icon)

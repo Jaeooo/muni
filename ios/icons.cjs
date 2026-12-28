@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // Draws the app icons that can be chosen: `npx electron ios/icons.cjs`.
-// The fourth, AppIcon-Pattern, is the icon of the desktop app and is only copied to a small picture.
-const { app, BrowserWindow, nativeImage } = require('electron')
+const { app, BrowserWindow } = require('electron')
 const { mkdirSync, writeFileSync } = require('node:fs')
 const { join } = require('node:path')
 const { crc32, deflateSync } = require('node:zlib')
@@ -10,48 +9,95 @@ if (process.env.UD) app.setPath('userData', process.env.UD)
 app.commandLine.appendSwitch('force-device-scale-factor', '1')
 const assets = join(__dirname, 'Muni/Assets.xcassets')
 
-// The three sheets from the back to the front. The folder has the dark of the app, #121212.
-const ICONS = {
-  AppIcon: [
-    ['#8a8a8a', '#666666'],
-    ['#cfcfcf', '#a8a8a8'],
-    ['#ffffff', '#e4e4e4']
-  ],
-  'AppIcon-Sunset': [
-    ['#ffffff', '#ececec'],
-    ['#ffd79a', '#ffb066'],
-    ['#ff9a5c', '#f0466f']
-  ],
-  'AppIcon-Ocean': [
-    ['#ffffff', '#ececec'],
-    ['#a5ecec', '#5cc8ee'],
-    ['#4fb4ff', '#4450ea']
-  ]
+// The cover of a book: its ground from top to bottom, the ribbon from its light end to its deep end,
+// and the shade and the light of the groove beside the spine.
+const PAPER = { ground: ['#fdfbf6', '#f3eee3'], shade: '#6b5f486b', light: '#ffffff' }
+const INK = { ...PAPER, ribbon: ['#6a6a6f', '#2b2b2e', '#111112'] }
+const NIGHT = {
+  ground: ['#2c2c2c', '#0f0f0f'],
+  shade: '#000000b3',
+  light: '#ffffff2e',
+  ribbon: ['#ffffff', '#ececec', '#c4c4c4']
 }
-const PLACES = [
-  'left:246px;top:226px;width:550px;rotate:6deg',
-  'left:222px;top:276px;width:570px;rotate:-4deg',
-  'left:202px;top:372px;width:620px'
-]
+const RED = { ...PAPER, ribbon: ['#ff8a66', '#ee4527', '#a81f12'] }
 
-const page = (sheets) => `<!doctype html><meta charset="utf-8"><style>
-  body { margin: 0; height: 1024px; overflow: hidden; background: linear-gradient(#fff, #ebebeb) }
-  body > * { position: absolute }
-  svg { left: 0; top: 0; filter: drop-shadow(0 26px 30px #0000004d) }
-  .sheet { height: 470px; border-radius: 40px; box-shadow: 0 -2px 22px #00000073, inset 0 3px 2px #ffffff8c, inset 2px 0 2px #ffffff33 }
-  .front { left: 112px; top: 510px; width: 800px; height: 380px; border-radius: 46px 46px 88px 88px;
-    background: linear-gradient(#3a3a3a4d, #1c1c1c8c 45%, #121212f2); backdrop-filter: blur(26px) saturate(1.5);
-    box-shadow: inset 0 4px 2px #ffffffb3, inset 3px 0 3px #ffffff33, inset -3px 0 3px #ffffff26, inset 0 -4px 8px #ffffff1f, 0 -8px 26px #00000059 }
-  .shine { left: 112px; top: 510px; width: 800px; height: 150px; border-radius: 46px 46px 0 0; background: linear-gradient(#ffffff38, #ffffff00) }
-</style>
-<svg width="1024" height="1024">
-  <linearGradient id="folder" x2="0" y2="1"><stop stop-color="#4a4a4a"/><stop offset=".5" stop-color="#1c1c1c"/><stop offset="1" stop-color="#121212"/></linearGradient>
-  <linearGradient id="edge" gradientUnits="userSpaceOnUse" x2="0" y1="166" y2="470"><stop stop-color="#fff" stop-opacity=".4"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-  <path fill="url(#folder)" d="M112 238a72 72 0 0 1 72-72h196c25 0 48 10 64 29l34 38c12 13 28 20 46 20h316a72 72 0 0 1 72 72v477a88 88 0 0 1-88 88H200a88 88 0 0 1-88-88z"/>
-  <path fill="none" stroke="url(#edge)" stroke-width="4" d="M115 470V238a69 69 0 0 1 69-69h196c24 0 46 10 62 28l34 38c12 14 30 21 48 21h316a69 69 0 0 1 69 69v148"/>
-</svg>
-${sheets.map(([from, to], at) => `<div class="sheet" style="${PLACES[at]};background:linear-gradient(160deg,${from},${to})"></div>`).join('')}
-<div class="front"></div><div class="shine"></div>`
+/** Runs in the page and gives the finished drawing to its canvas. */
+function draw({ ground, shade, light, ribbon }) {
+  const size = 1024
+  const layer = () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = canvas.height = size
+    return canvas.getContext('2d')
+  }
+  const blend = (context, stops, ...line) => {
+    const gradient = context.createLinearGradient(...line)
+    for (const [at, color] of stops) gradient.addColorStop(at, color)
+    context.fillStyle = gradient
+  }
+  const cover = document.querySelector('canvas').getContext('2d')
+  blend(
+    cover,
+    [
+      [0, ground[0]],
+      [1, ground[1]]
+    ],
+    0,
+    0,
+    0,
+    size
+  )
+  cover.fillRect(0, 0, size, size)
+  const clear = (color) => color.slice(0, 7) + '00'
+  blend(
+    cover,
+    [
+      [0, clear(shade)],
+      [0.55, shade],
+      [0.72, clear(shade)]
+    ],
+    136,
+    0,
+    178,
+    0
+  )
+  cover.fillRect(136, 0, 42, size)
+  blend(
+    cover,
+    [
+      [0, clear(light)],
+      [0.3, light],
+      [1, clear(light)]
+    ],
+    160,
+    0,
+    178,
+    0
+  )
+  cover.fillRect(160, 0, 18, size)
+
+  // The ribbon has a fine grain; the same numbers every time keep the files the same.
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const colors = ribbon.map((color) => [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)))
+  const cloth = layer()
+  const image = cloth.createImageData(size, size)
+  for (let y = 0; y < size; y++)
+    for (let x = 0; x < size; x++) {
+      const depth = Math.min(1.999, Math.max(0, (y / 760 + (610 - x) / 900) * 2))
+      const [from, to] = [colors[Math.floor(depth)], colors[Math.floor(depth) + 1]]
+      const grain = (random() - 0.5) * 22
+      for (let part = 0; part < 3; part++)
+        image.data[(y * size + x) * 4 + part] =
+          from[part] + (to[part] - from[part]) * (depth % 1) + grain
+      image.data[(y * size + x) * 4 + 3] = 255
+    }
+  cloth.putImageData(image, 0, 0)
+  cloth.globalCompositeOperation = 'destination-in'
+  cloth.fill(
+    new Path2D('M430-80H790V684Q790 742 744 708L636 628Q610 609 584 628L476 708Q430 742 430 684Z')
+  )
+  cover.drawImage(cloth.canvas, 0, 0)
+}
 
 /** A PNG without transparency: the App Store refuses an icon that has any. */
 function opaquePng(image) {
@@ -88,26 +134,31 @@ function opaquePng(image) {
 }
 
 /** An icon cannot be shown inside the app, so that each has a small picture as well. */
-function save(name, image, icon) {
+function save(name, image, dark) {
   const info = { author: 'xcode', version: 1 }
-  const write = (folder, png, about) => {
-    mkdirSync(join(assets, folder), { recursive: true })
-    if (png) writeFileSync(join(assets, folder, 'icon.png'), png)
-    writeFileSync(
-      join(assets, folder, 'Contents.json'),
-      JSON.stringify({ images: [about], info }) + '\n'
-    )
+  const write = (folder, images) => {
+    writeFileSync(join(assets, folder, 'Contents.json'), JSON.stringify({ images, info }) + '\n')
   }
-  write(`${name}.appiconset`, icon && opaquePng(image), {
-    filename: 'icon.png',
-    idiom: 'universal',
-    platform: 'ios',
-    size: '1024x1024'
-  })
-  write(`${name}-Picture.imageset`, opaquePng(image.resize({ width: 192, quality: 'best' })), {
-    filename: 'icon.png',
-    idiom: 'universal'
-  })
+  const put = (folder, filename, png, about) => {
+    writeFileSync(join(assets, folder, filename), png)
+    return { filename, idiom: 'universal', ...about }
+  }
+  const about = { platform: 'ios', size: '1024x1024' }
+  mkdirSync(join(assets, `${name}.appiconset`), { recursive: true })
+  mkdirSync(join(assets, `${name}-Picture.imageset`), { recursive: true })
+  write(`${name}.appiconset`, [
+    put(`${name}.appiconset`, 'icon.png', opaquePng(image), about),
+    ...(dark
+      ? [
+          put(`${name}.appiconset`, 'dark.png', opaquePng(dark), {
+            ...about,
+            appearances: [{ appearance: 'luminosity', value: 'dark' }]
+          })
+        ]
+      : [])
+  ])
+  const picture = opaquePng(image.resize({ width: 192, quality: 'best' }))
+  write(`${name}-Picture.imageset`, [put(`${name}-Picture.imageset`, 'icon.png', picture)])
 }
 
 app
@@ -119,19 +170,22 @@ app
       webPreferences: { offscreen: true }
     })
     window.setContentSize(1024, 1024)
-    for (const [name, sheets] of Object.entries(ICONS)) {
-      await window.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(page(sheets)))
-      await new Promise((resolve) => setTimeout(resolve, 800))
+    const icon = async (look) => {
+      await window.loadURL(
+        'data:text/html,<body style="margin:0"><canvas width="1024" height="1024" style="display:block">'
+      )
+      await window.webContents.executeJavaScript(`(${draw})(${JSON.stringify(look)})`)
+      await new Promise((resolve) => setTimeout(resolve, 500))
       const image = await window.capturePage()
       if (image.getSize().width !== 1024 || image.getSize().height !== 1024)
         throw new Error('not 1024 x 1024')
-      save(name, image, true)
+      return image
     }
-    save(
-      'AppIcon-Pattern',
-      nativeImage.createFromPath(join(assets, 'AppIcon-Pattern.appiconset/icon.png')),
-      false
-    )
+    const night = await icon(NIGHT)
+    // The first icon turns dark together with the home screen.
+    save('AppIcon', await icon(INK), night)
+    save('AppIcon-Dark', night)
+    save('AppIcon-Red', await icon(RED))
     app.exit()
   })
   .catch((error) => {
