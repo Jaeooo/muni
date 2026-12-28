@@ -155,7 +155,22 @@ async function main() {
   await run(`muni.restyle(${JSON.stringify(STYLE)})`)
   assert.ok(Math.abs((await now()).page - before.page) <= 1)
 
+  // The cover has no letters: it stays when the pages change.
+  await open('강가의 아침.epub')
+  const cover0 = place
+  assert.equal(cover0.page, 0)
+  await bottom(200)
+  assert.equal((await now()).page, 0)
+  await run(`muni.restyle(${JSON.stringify({ ...STYLE, size: 24 })})`)
+  assert.equal((await now()).page, 0)
+  await bottom(44)
+  await run(`muni.restyle(${JSON.stringify(STYLE)})`)
+  assert.deepEqual(await now(), cover0)
+  await open('강가의 아침.epub', { ...STYLE, size: 24 }, cover0)
+  assert.equal(place.page, 0)
+
   // A link into the next chapter.
+  await open('강가의 아침.epub', STYLE, before)
   await run(`document.querySelector('a[href]').click()`)
   assert.ok(
     await run(

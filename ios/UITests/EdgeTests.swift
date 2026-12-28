@@ -30,6 +30,20 @@ final class EdgeTests: AppTests {
         XCTAssertTrue(whole, "\(page.value ?? "no page")")
     }
 
+    /// A cover has no letters to find it by.
+    func testTheCoverStays() {
+        app.launch()
+        open("강가의 아침")
+        wait(for: "1 / ")
+        sleep(2)
+        let cover = page.label
+        XCTAssertTrue(cover.hasPrefix("1 / "), cover)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        XCTAssertTrue(page(becomes: NSPredicate(format: "label != %@ AND label BEGINSWITH '1 / '", cover)), page.label)
+        XCUIDevice.shared.orientation = .portrait
+        wait(for: cover)
+    }
+
     func testTheSamePlaceAfterTurningThePhone() {
         app.launch()
         open("강가의 아침")

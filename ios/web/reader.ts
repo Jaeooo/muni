@@ -28,6 +28,8 @@ export interface Place {
   page: number
   pages: number
   letter: number
+  /** How many pages later that letter is: a page of pictures alone, such as a cover, has none. */
+  ahead?: number
 }
 
 interface Entry {
@@ -194,6 +196,14 @@ function pageOf(letter: number): number {
   return pageAt(boxOf(text).right - 2)
 }
 
+const placeOn = (page: number): Place => {
+  const letter = letterOn(page)
+  return { page, pages: countPages(), letter, ahead: pageOf(letter) - page }
+}
+
+/** The page of a place after the pages changed. */
+const pageOfPlace = ({ letter, ahead = 0 }: Place): number => pageOf(letter) - ahead
+
 const post = (message: unknown): void => {
   const { webkit } = window as unknown as {
     webkit?: { messageHandlers: { muni: { postMessage: (message: unknown) => void } } }
@@ -201,11 +211,12 @@ const post = (message: unknown): void => {
   webkit?.messageHandlers.muni.postMessage(message)
 }
 
-function show(page: number, letter?: number): void {
+/** `kept` is the place to go back to if the pages change again. */
+function show(page: number, kept?: Place): void {
   const pages = countPages()
   page = Math.min(Math.max(page, 0), pages - 1)
   scrollTo({ left: page * width(), behavior: 'instant' })
-  place = { page, pages, letter: letter ?? letterOn(page) }
+  place = kept ? { ...kept, page, pages } : placeOn(page)
   post({ place })
 }
 
@@ -274,7 +285,7 @@ const again = (): void => {
   fit()
   shownWidth = width()
   shownHeight = innerHeight
-  show(pageOf(place.letter), place.letter)
+  show(pageOfPlace(place), place)
 }
 
 function setStyle({ size, serif, theme }: Style): void {
@@ -375,8 +386,8 @@ export async function open(
   shownHeight = innerHeight
   step(`page of ${innerWidth} x ${innerHeight}, ${texts.length} texts,`)
   // The same pages as last time: the page itself, since one of pictures alone has no letter.
-  if (saved && saved.pages === countPages()) show(saved.page, saved.letter)
-  else show(saved ? pageOf(saved.letter) : 0)
+  if (saved && saved.pages === countPages()) show(saved.page, saved)
+  else show(saved ? pageOfPlace(saved) : 0)
   step('cover')
   const cover = beginning()
   step('done')
@@ -407,7 +418,7 @@ document.addEventListener('selectionchange', () => {
 
 /** The app turns to a page: its place at once, for a screen turned on its side on the way there. */
 export function turning(page: number): void {
-  place = { page, pages: countPages(), letter: letterOn(page) }
+  place = placeOn(page)
 }
 
 /** Whether a tap there is for a link or a selection, and not for the page. */
@@ -439,7 +450,7 @@ addEventListener('scroll', () => {
     // A turned screen scrolls too, before the pages are counted again.
     if (width() !== shownWidth || innerHeight !== shownHeight) return
     const page = Math.round(scrollX / width())
-    if (page !== place.page) place = { page, pages: countPages(), letter: letterOn(page) }
+    if (page !== place.page) place = placeOn(page)
     // Even if it is the same: the app counts ahead when a tap turns the page.
     post({ place })
   }, 100)
