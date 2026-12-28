@@ -373,7 +373,7 @@ export async function open(
   }
   shownWidth = width()
   shownHeight = innerHeight
-  step('page')
+  step(`page of ${innerWidth} x ${innerHeight}, ${texts.length} texts,`)
   // The same pages as last time: the page itself, since one of pictures alone has no letter.
   if (saved && saved.pages === countPages()) show(saved.page, saved.letter)
   else show(saved ? pageOf(saved.letter) : 0)
@@ -404,6 +404,11 @@ document.addEventListener('selectionchange', () => {
   // The tap that lets go of a selection comes after the selection is gone.
   selected = getSelection()?.isCollapsed === false ? Infinity : selected && Date.now()
 })
+
+/** The app turns to a page: its place at once, for a screen turned on its side on the way there. */
+export function turning(page: number): void {
+  place = { page, pages: countPages(), letter: letterOn(page) }
+}
 
 /** Whether a tap there is for a link or a selection, and not for the page. */
 export const isTaken = (x: number, y: number): boolean =>

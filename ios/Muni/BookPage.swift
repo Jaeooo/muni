@@ -93,6 +93,7 @@ struct BookPage: UIViewRepresentable {
             // At once, so that a second tap during the turn goes one page further.
             reader.page = page
             turning = (page, .now + 2)
+            call("muni.turning(page); return true", ["page": page])
             scroll.setContentOffset(CGPoint(x: Double(page) * scroll.bounds.width, y: 0), animated: true)
         }
 
@@ -168,7 +169,9 @@ struct BookPage: UIViewRepresentable {
         func userContentController(_ content: WKUserContentController, didReceive message: WKScriptMessage) {
             guard let body = message.body as? [String: Any] else { return }
             if let place = body["place"] as? [String: Any] {
-                if let turning, turning.until > .now, place["page"] as? Int != turning.page { return }
+                // Other pages than before, as on a screen turned on its side, count at once.
+                if let turning, turning.until > .now, place["pages"] as? Int == reader.pages,
+                    place["page"] as? Int != turning.page { return }
                 turning = nil
                 reader.page = place["page"] as? Int ?? 0
                 reader.pages = place["pages"] as? Int ?? 1

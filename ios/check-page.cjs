@@ -116,6 +116,12 @@ async function main() {
   assert.deepEqual(await now(), before)
   assert.equal(await top(), words)
 
+  // Turned on its side while a page is still turning: the page it was turning to.
+  await run(`muni.turning(${before.page + 1}); dispatchEvent(new Event('resize'))`)
+  assert.equal((await now()).page, before.page + 1)
+  await run(`muni.turning(${before.page}); dispatchEvent(new Event('resize'))`)
+  assert.deepEqual(await now(), before)
+
   // Turned to the side and back.
   window.setContentSize(852, 393)
   await wait(400)
