@@ -27,6 +27,10 @@ private enum AppIcon: String, CaseIterable {
 struct IconPicker: View {
     @State private var current = AppIcon.current
     @State private var failed = false
+    #if DEBUG
+    /// What iOS said about each change, for the UI test.
+    @State private var check = ""
+    #endif
 
     var body: some View {
         HStack(spacing: 16) {
@@ -47,6 +51,9 @@ struct IconPicker: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(icon.label)
                 .accessibilityAddTraits(icon == current ? .isSelected : [])
+                #if DEBUG
+                .accessibilityValue(check)
+                #endif
             }
         }
         .padding(24)
@@ -60,7 +67,11 @@ struct IconPicker: View {
         UIApplication.shared.setAlternateIconName(icon.name) { error in
             DispatchQueue.main.async {
                 current = .current
-                failed = error != nil
+                // iOS 26 may report an error although it changed the icon.
+                failed = current != icon
+                #if DEBUG
+                check += "\(icon.label): \(error.map { "\($0 as NSError)" } ?? "no error"). "
+                #endif
             }
         }
     }
