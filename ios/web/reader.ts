@@ -445,6 +445,10 @@ addEventListener('scroll', () => {
   }, 100)
 })
 
-addEventListener('resize', () => {
-  if (texts.length) again()
-})
+// Not the resize event: the room for the notch may come after the book is laid out, and moves the
+// text without a change of the window.
+new ResizeObserver(() => {
+  if (!texts.length) return
+  again()
+  step(`again ${place.pages} pages`)
+}).observe(document.documentElement)

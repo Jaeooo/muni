@@ -117,9 +117,15 @@ async function main() {
   assert.equal(await top(), words)
 
   // Turned on its side while a page is still turning: the page it was turning to.
-  await run(`muni.turning(${before.page + 1}); dispatchEvent(new Event('resize'))`)
+  const bottom = async (pixels) => {
+    await run(`document.documentElement.style.setProperty('--bottom', '${pixels}px');0`)
+    await wait(300)
+  }
+  await run(`muni.turning(${before.page + 1})`)
+  await bottom(45)
   assert.equal((await now()).page, before.page + 1)
-  await run(`muni.turning(${before.page}); dispatchEvent(new Event('resize'))`)
+  await run(`muni.turning(${before.page})`)
+  await bottom(44)
   assert.deepEqual(await now(), before)
 
   // Turned to the side and back.
@@ -134,6 +140,17 @@ async function main() {
   // Opened again, as it was and with other letters.
   await open('강가의 아침.epub', STYLE, before)
   assert.deepEqual(place, before)
+  // The room for the notch comes after that: the pages are counted again, at the same letter.
+  await bottom(200)
+  const less = await now()
+  assert.ok(less.pages > before.pages)
+  assert.equal(
+    less.pages,
+    await run('Math.round(document.documentElement.scrollWidth / innerWidth)')
+  )
+  assert.equal(less.letter, before.letter)
+  await bottom(44)
+  assert.deepEqual(await now(), before)
   await open('강가의 아침.epub', { ...STYLE, size: 24 }, before)
   await run(`muni.restyle(${JSON.stringify(STYLE)})`)
   assert.ok(Math.abs((await now()).page - before.page) <= 1)

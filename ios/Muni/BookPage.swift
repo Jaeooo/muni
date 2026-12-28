@@ -120,7 +120,11 @@ struct BookPage: UIViewRepresentable {
         /// A touch that stops a moving page is no tap.
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
             guard let scroll = view?.scrollView else { return true }
-            return !scroll.isDragging && !scroll.isDecelerating
+            let still = !scroll.isDragging && !scroll.isDecelerating
+            #if DEBUG
+            reader.check += still ? "touch " : "moving "
+            #endif
+            return still
         }
 
         func gestureRecognizer(

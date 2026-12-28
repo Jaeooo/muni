@@ -1,6 +1,23 @@
 import XCTest
 
 final class LongTests: AppTests {
+    private var taps = 0
+
+    /// Taps the middle, which brings the controls or hides them. A busy simulator can lose a tap:
+    /// only one that the app never got is made again.
+    private func controls(_ there: Bool) {
+        let button = app.buttons["목차"]
+        let came = { there ? button.waitForExistence(timeout: 30) : button.waitForNonExistence(timeout: 30) }
+        tap(0.5)
+        taps += 1
+        if came() { return }
+        let seen = page.value as? String ?? ""
+        XCTAssertEqual(seen.components(separatedBy: "tap ").count - 1, taps - 1, "the tap did nothing: \(seen)")
+        print("A long book: a tap was lost: \(seen)")
+        tap(0.5)
+        XCTAssertTrue(came(), "\(page.value ?? "")")
+    }
+
     func testALongBook() {
         app.launch()
         open("긴 책")
@@ -12,12 +29,11 @@ final class LongTests: AppTests {
         keep("long book")
         // The controls come and go with each tap, also while the phone is busy with a long book.
         for _ in 1...3 {
-            tap(0.5)
-            XCTAssertTrue(app.buttons["목차"].waitForExistence(timeout: 30), "\(page.value ?? "")")
-            tap(0.5)
-            XCTAssertTrue(app.buttons["목차"].waitForNonExistence(timeout: 30), "\(page.value ?? "")")
+            controls(true)
+            controls(false)
         }
-        press("목차")
+        controls(true)
+        app.buttons["목차"].tap()
         app.buttons["5장. 강가의 아침"].tap()
         XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '1 / '")))
     }

@@ -70,10 +70,22 @@ final class EdgeTests: AppTests {
         XCUIDevice.shared.press(.home)
         sleep(2)
         keep("home light")
-        XCUIDevice.shared.appearance = .dark
-        sleep(4)
+        // The home screen has its own setting for dark icons.
+        let home = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 2)
+        for step in ["Edit", "Customize", "Dark"] {
+            let button = home.buttons[step].firstMatch
+            guard button.waitForExistence(timeout: 10) else {
+                print("Icons: no \(step) in \(home.buttons.allElementsBoundByIndex.map(\.label))")
+                break
+            }
+            button.tap()
+            sleep(2)
+        }
+        keep("home settings")
+        XCUIDevice.shared.press(.home)
+        sleep(2)
         keep("home dark")
-        XCUIDevice.shared.appearance = .light
         app.activate()
         let picker = app.buttons["앱 아이콘"]
         XCTAssertTrue(picker.waitForExistence(timeout: 30))
