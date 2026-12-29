@@ -2,21 +2,23 @@ import SwiftUI
 
 /// The icons of ios/icons.cjs.
 private enum AppIcon: String, CaseIterable {
-    case ink = "AppIcon"
+    case book = "AppIcon"
+    case ink = "AppIcon-Ink"
     case dark = "AppIcon-Dark"
 
     var label: String {
         switch self {
+        case .book: "책"
         case .ink: "먹색"
         case .dark: "다크"
         }
     }
 
     /// What iOS calls it: the first icon has no name.
-    var name: String? { self == .ink ? nil : rawValue }
+    var name: String? { self == .book ? nil : rawValue }
 
     static var current: AppIcon {
-        allCases.first { $0.name == UIApplication.shared.alternateIconName } ?? .ink
+        allCases.first { $0.name == UIApplication.shared.alternateIconName } ?? .book
     }
 }
 
