@@ -14,7 +14,10 @@ final class LookTests: AppTests {
             tap(0.5)
             let slider = app.sliders.firstMatch
             XCTAssertTrue(slider.waitForExistence(timeout: 30))
-            slider.adjust(toNormalizedSliderPosition: 1)
+            // Past its end: `adjust` stops a little before.
+            slider.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).press(
+                forDuration: 0.2,
+                thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 1.15, dy: 0.5)))
             wait(for: "\(pages) / \(pages)")
             // It stays there, and the next page back is the one before.
             sleep(3)
@@ -42,8 +45,12 @@ final class LookTests: AppTests {
             keep("sheet \(name)")
         }
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-        press("목차")
+        // The controls are still there.
+        let contents = app.buttons["목차"]
+        XCTAssertTrue(contents.waitForExistence(timeout: 30))
         sleep(1)
+        contents.tap()
+        sleep(2)
         keep("sheet contents")
     }
 
