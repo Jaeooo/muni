@@ -42,6 +42,8 @@ final class ReadingTests: AppTests {
         for name in ["읽기 좋은 문서", "짧은 메모", "알파"] {
             open(name)
             wait(for: "1 / ")
+            // No white page before the dark one.
+            XCTAssertLessThan(light(0.02, 0.3), 0.3, name)
             keep(name)
             tap(0.9)
             wait(for: "2 / ")

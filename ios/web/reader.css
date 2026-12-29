@@ -14,7 +14,6 @@
   column-width: 100vw;
   column-gap: 0;
   column-fill: auto;
-  background: var(--ground);
   color: var(--ink);
   font:
     var(--size) / 1.75 -apple-system,
@@ -23,6 +22,10 @@
     'Malgun Gothic',
     sans-serif;
   -webkit-text-size-adjust: none;
+}
+/* Not before the theme is known: the app's own ground shows until then. */
+:root[data-theme] {
+  background: var(--ground);
 }
 :root[data-theme='sepia'] {
   --ground: #f8f1e3;

@@ -54,6 +54,8 @@ final class Reader {
     @ObservationIgnored var turn: (Int) -> Void = { _ in }
     /// To an entry of the table of contents.
     @ObservationIgnored var go: (Int) -> Void = { _ in }
+    /// To a page, counted from 0.
+    @ObservationIgnored var jump: (Int) -> Void = { _ in }
 
     /// The sides turn the page. Only the middle of the screen shows the controls, so that a touch
     /// near the top or the bottom does not; all but the sides hides them. Both from 0 to 1.
@@ -78,6 +80,8 @@ struct ReaderView: View {
     @State private var reader = Reader()
     @State private var showsContents = false
     @State private var showsStyle = false
+    /// Where the slider is held; the page turns when it is let go.
+    @State private var held: Double?
     @AppStorage("size") private var size = 18.0
     @AppStorage("serif") private var serif = false
     @AppStorage("theme") private var chosen: Theme?
@@ -110,17 +114,7 @@ struct ReaderView: View {
             if reader.controls || reader.problem != nil { bar.transition(.opacity) }
         }
         .overlay(alignment: .bottom) {
-            if reader.pages > 0 {
-                Text("\(reader.page + 1) / \(reader.pages)")
-                    .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                    .padding(.bottom, 8)
-                    .accessibilityIdentifier("page")
-                    #if DEBUG
-                    .accessibilityValue(reader.check)
-                    #endif
-                    .allowsHitTesting(false)
-            }
+            if reader.pages > 0 { pages }
         }
         // Always, so that the room for the page does not change with the controls.
         .statusBarHidden()
@@ -132,6 +126,37 @@ struct ReaderView: View {
         .onAppear { shelf.opened(book) }
     }
 
+    /// As high as the room that ios/web/reader.css leaves below the text.
+    private var pages: some View {
+        HStack(spacing: 16) {
+            if reader.controls && reader.pages > 1 {
+                Slider(
+                    value: .init(get: { held ?? Double(reader.page) }, set: { held = $0 }),
+                    in: 0...Double(reader.pages - 1)
+                ) {
+                    Text("쪽")
+                } onEditingChanged: { holds in
+                    guard !holds, let held else { return }
+                    reader.jump(Int(held.rounded()))
+                    self.held = nil
+                }
+                .accessibilityValue("\(reader.page + 1)")
+            }
+            Text("\(Int((held ?? Double(reader.page)).rounded()) + 1) / \(reader.pages)")
+                .font(.caption2.monospacedDigit())
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("page")
+                #if DEBUG
+                .accessibilityValue(reader.check)
+                #endif
+        }
+        .padding(.horizontal, 28)
+        .frame(maxWidth: .infinity)
+        .frame(height: 44)
+        .background { if reader.controls { theme.ground.ignoresSafeArea(edges: .bottom) } }
+        .allowsHitTesting(reader.controls)
+    }
+
     private var bar: some View {
         HStack(spacing: 4) {
             Button("닫기", systemImage: "chevron.left") { dismiss() }.modifier(BarButton())
@@ -140,7 +165,11 @@ struct ReaderView: View {
             if !reader.contents.isEmpty {
                 Button("목차", systemImage: "list.bullet") { showsContents = true }.modifier(BarButton())
             }
-            Button("보기", systemImage: "textformat.size") { showsStyle = true }.modifier(BarButton())
+            if reader.problem == nil {
+                Button("보기", systemImage: "textformat.size") { showsStyle = true }.modifier(BarButton())
+            } else {
+                Color.clear.frame(width: 44, height: 44)
+            }
         }
         .padding(.horizontal, 8)
         .background(theme.ground)
@@ -157,20 +186,25 @@ struct ReaderView: View {
                 } label: {
                     Text(entry.title).padding(.leading, Double(max(entry.level - 1, 0)) * 16)
                 }
+                .listRowBackground(theme.ground)
             }
             .listStyle(.plain)
+            .scrollContentBackground(.hidden)
             .navigationTitle("목차")
             .navigationBarTitleDisplayMode(.inline)
         }
         .tint(.primary)
         .presentationDetents([.medium, .large])
+        .presentationBackground(theme.ground)
         .presentationDragIndicator(.visible)
     }
 
     private var styles: some View {
         VStack(spacing: 20) {
-            Picker("테마", selection: .init(get: { theme }, set: { chosen = $0 })) {
-                ForEach(Theme.allCases, id: \.self) { Text($0.label) }
+            Picker("테마", selection: $chosen) {
+                // As the phone is.
+                Text("자동").tag(Theme?.none)
+                ForEach(Theme.allCases, id: \.self) { Text($0.label).tag(Theme?.some($0)) }
             }
             // The pages of a PDF are as they are.
             if book.kind != "pdf" {
@@ -184,6 +218,7 @@ struct ReaderView: View {
         .pickerStyle(.segmented)
         .padding(24)
         .presentationDetents([.height(book.kind == "pdf" ? 110 : 210)])
+        .presentationBackground(theme.ground)
         .presentationDragIndicator(.visible)
     }
 }

@@ -39,6 +39,7 @@ struct BookPage: UIViewRepresentable {
         owner.view = view
         reader.turn = { [weak owner] in owner?.turn($0) }
         reader.go = { [weak owner] in owner?.go($0) }
+        reader.jump = { [weak owner] in owner?.move(to: $0, animated: false) }
         view.load(URLRequest(url: URL(string: "muni://reader/reader.html")!))
         return view
     }
@@ -87,14 +88,16 @@ struct BookPage: UIViewRepresentable {
             call("muni.go(entry); return true", ["entry": entry])
         }
 
-        func turn(_ by: Int) {
+        func turn(_ by: Int) { move(to: reader.page + by, animated: true) }
+
+        func move(to page: Int, animated: Bool) {
             guard let scroll = view?.scrollView, scroll.bounds.width > 0 else { return }
-            let page = min(max(reader.page + by, 0), reader.pages - 1)
+            let page = min(max(page, 0), reader.pages - 1)
             // At once, so that a second tap during the turn goes one page further.
             reader.page = page
             turning = (page, .now + 2)
             call("muni.turning(page); return true", ["page": page])
-            scroll.setContentOffset(CGPoint(x: Double(page) * scroll.bounds.width, y: 0), animated: true)
+            scroll.setContentOffset(CGPoint(x: Double(page) * scroll.bounds.width, y: 0), animated: animated)
         }
 
         @objc func dragged(_ pan: UIPanGestureRecognizer) {

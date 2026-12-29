@@ -33,6 +33,8 @@ struct ShelfView: View {
                 }
                 .padding(20)
             }
+            // Apart from the covers, which are white without a picture.
+            .background(Color(uiColor: .systemGroupedBackground))
             .overlay {
                 if shelf.books.isEmpty {
                     ContentUnavailableView {
@@ -65,13 +67,13 @@ struct ShelfView: View {
             // Another file opened from outside takes this one's place.
             ReaderView(book: book, shelf: shelf).id(book.id)
         }
-        .confirmationDialog(
+        .alert(
             "이 파일을 지울까요?",
             isPresented: .init(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            titleVisibility: .visible,
             presenting: removing
         ) { book in
             Button("지우기", role: .destructive) { shelf.remove(book) }
+            Button("취소", role: .cancel) {}
         } message: { _ in
             Text("Muni 폴더에 있는 사본이 지워져요. 원래 파일은 그대로 있어요.")
         }

@@ -43,6 +43,18 @@ class AppTests: XCTestCase {
         button.tap()
     }
 
+    /// How light the screen is at a point, both from 0 to 1.
+    func light(_ x: Double, _ y: Double) -> Double {
+        let picture = XCUIScreen.main.screenshot().image.cgImage!
+        var point: [UInt8] = [0]
+        let (width, height) = (Double(picture.width), Double(picture.height))
+        let context = CGContext(
+            data: &point, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
+        context.draw(picture, in: CGRect(x: -x * width, y: (y - 1) * height, width: width, height: height))
+        return Double(point[0]) / 255
+    }
+
     func keep(_ name: String) {
         let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         picture.name = name

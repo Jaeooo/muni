@@ -61,6 +61,9 @@ struct PDFPage: UIViewRepresentable {
                 guard let self, let page = places[$0].page else { return }
                 self.view?.go(to: page)
             }
+            reader.jump = { [weak view] in
+                if let page = view?.document?.page(at: $0) { view?.go(to: page) }
+            }
         }
 
         private func read(_ outline: PDFOutline, level: Int) {
