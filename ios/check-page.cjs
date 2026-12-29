@@ -101,6 +101,8 @@ async function main() {
   )
 
   // Turned by hand, then larger letters, a serif and back: the same place and the same pages.
+  const touch = () => run(`dispatchEvent(new Event('touchstart'));0`)
+  await touch()
   await run(`scrollBy({ left: 2 * innerWidth, behavior: 'instant' })`)
   await wait(300)
   const before = await now()
@@ -132,6 +134,21 @@ async function main() {
   window.setContentSize(852, 393)
   await wait(400)
   assert.notEqual((await now()).pages, before.pages)
+  // iOS moves the page by itself after that; the reader does so with a touch.
+  const aside = await now()
+  const back = async () => {
+    await run(`scrollBy({ left: -innerWidth, behavior: 'instant' })`)
+    await wait(400)
+  }
+  await back()
+  assert.deepEqual(await now(), aside)
+  assert.equal(await run('Math.round(scrollX / innerWidth)'), aside.page)
+  await touch()
+  await back()
+  assert.equal((await now()).page, aside.page - 1)
+  await run(`muni.turning(${aside.page})`)
+  await run(`scrollBy({ left: innerWidth, behavior: 'instant' })`)
+  await wait(300)
   await shot('epub-wide')
   window.setContentSize(393, 852)
   await wait(400)

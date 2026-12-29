@@ -279,12 +279,15 @@ function fit(): void {
 let shownWidth = 0
 let shownHeight = 0
 let settle: ReturnType<typeof setTimeout> | undefined
+/** The pages were counted again, and the reader has not touched them since. */
+let untouched = false
 
 /** After the pages changed: back to the letter that was first, which stays the one to go back to. */
 const again = (): void => {
   fit()
   shownWidth = width()
   shownHeight = innerHeight
+  untouched = true
   show(pageOfPlace(place), place)
 }
 
@@ -418,6 +421,7 @@ document.addEventListener('selectionchange', () => {
 
 /** The app turns to a page: its place at once, for a screen turned on its side on the way there. */
 export function turning(page: number): void {
+  untouched = false
   place = placeOn(page)
 }
 
@@ -444,12 +448,19 @@ addEventListener('click', (event) => {
   if (target) showElement(target)
 })
 
+addEventListener('touchstart', () => (untouched = false), { passive: true })
+
 addEventListener('scroll', () => {
   clearTimeout(settle)
   settle = setTimeout(() => {
     // A turned screen scrolls too, before the pages are counted again.
     if (width() !== shownWidth || innerHeight !== shownHeight) return
     const page = Math.round(scrollX / width())
+    if (page !== place.page && untouched) {
+      // At the end of turning the screen, iOS may move the page by itself. Back, but only once.
+      untouched = false
+      return show(place.page, place)
+    }
     if (page !== place.page) place = placeOn(page)
     // Even if it is the same: the app counts ahead when a tap turns the page.
     post({ place })
