@@ -6,7 +6,6 @@ struct ShelfView: View {
     let shelf: Shelf
     @State private var reading: Book?
     @State private var choosing = false
-    @State private var choosingIcon = false
     @State private var removing: Book?
     @State private var problem: String?
     @Environment(\.scenePhase) private var phase
@@ -47,12 +46,10 @@ struct ShelfView: View {
             }
             .navigationTitle("문서")
             .toolbar {
-                Button("앱 아이콘", systemImage: "paintbrush") { choosingIcon = true }
                 Button("파일 가져오기", systemImage: "plus") { choosing = true }
             }
         }
         .tint(.primary)
-        .sheet(isPresented: $choosingIcon) { IconPicker() }
         .fileImporter(
             isPresented: $choosing, allowedContentTypes: Self.types, allowsMultipleSelection: true
         ) { result in

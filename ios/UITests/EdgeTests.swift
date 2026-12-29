@@ -79,7 +79,7 @@ final class EdgeTests: AppTests {
         wait(for: place)
     }
 
-    func testAnotherIcon() {
+    func testTheIconOnTheHomeScreen() {
         app.launch()
         XCUIDevice.shared.press(.home)
         sleep(2)
@@ -100,20 +100,6 @@ final class EdgeTests: AppTests {
         XCUIDevice.shared.press(.home)
         sleep(2)
         keep("home dark")
-        app.activate()
-        let picker = app.buttons["앱 아이콘"]
-        XCTAssertTrue(picker.waitForExistence(timeout: 30))
-        picker.tap()
-        // One change only: the simulator cannot show what iOS says about it, and refuses the next.
-        let icon = app.buttons["다크"]
-        XCTAssertTrue(icon.waitForExistence(timeout: 30))
-        icon.tap()
-        let chosen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "selected == true"), object: icon)
-        XCTAssertEqual(XCTWaiter.wait(for: [chosen], timeout: 30), .completed, "\(icon.value ?? "")")
-        keep("icons")
-        XCUIDevice.shared.press(.home)
-        sleep(2)
-        keep("home")
     }
 
     func testAPDFOpensAtItsLastPage() {
