@@ -1,0 +1,71 @@
+# Takes the pictures for the App Store in the simulators that its sizes come from.
+name: iOS store pictures
+on:
+  push:
+    branches: [ios]
+    paths:
+      - ios/store/books/**
+      - ios/UITests/ShotsTests.swift
+      - .github/workflows/ios-shots.yml
+permissions:
+  contents: read
+concurrency:
+  group: ios-shots
+  cancel-in-progress: true
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [iPhone, iPad]
+        language: [Korean, English]
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build:ios
+      - run: brew install xcodegen && xcodegen --spec ios/project.yml
+      - name: Take the pictures
+        env:
+          # The 6.9 inch iPhone and the 13 inch iPad.
+          NAME: ${{ matrix.device == 'iPhone' && 'iPhone.*Pro Max' || 'iPad Pro 13' }}
+          LOCALE: ${{ matrix.language == 'Korean' && 'ko-KR' || 'en-US' }}
+        run: |
+          device=$(xcrun simctl list devices available --json | node -e '
+            const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"))
+            const all = Object.entries(devices).filter(([name]) => name.includes("iOS")).flatMap(([, list]) => list)
+            const found = all.filter(({ name }) => new RegExp(process.env.NAME).test(name)).at(-1)
+            if (!found) throw new Error("no " + process.env.NAME + " in " + all.map(({ name }) => name))
+            console.error(found.name)
+            console.log(found.udid)')
+          xcrun simctl bootstatus "$device" -b
+          # The date beside the clock of an iPad is in the language of the device.
+          xcrun simctl spawn "$device" defaults write -g AppleLanguages -array "$LOCALE"
+          xcrun simctl spawn "$device" defaults write -g AppleLocale "${LOCALE/-/_}"
+          xcrun simctl shutdown "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState discharging --batteryLevel 100 \
+            --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName ""
+          xcrun simctl openurl "$device" http://127.0.0.1/ || true
+          sleep 45
+          set -o pipefail
+          xcodebuild test -project ios/Muni.xcodeproj -scheme Muni -only-testing:UITests/ShotsTests/test${{ matrix.language }} \
+            -destination "id=$device" -resultBundlePath ios/build/result.xcresult CODE_SIGNING_ALLOWED=NO \
+            | tee ios/build/xcode.log | grep -E "error:|Test Case|\*\*"
+      - name: Take the pictures out
+        if: always()
+        run: xcrun xcresulttool export attachments --path ios/build/result.xcresult --output-path ios/build/pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.device }}-${{ matrix.language }}
+          path: |
+            ios/build/pictures
+            ios/build/xcode.log

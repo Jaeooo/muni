@@ -28,7 +28,8 @@ targets:
       path: Muni/Info.plist
       properties:
         CFBundleDisplayName: Muni
-        CFBundleDevelopmentRegion: ko
+        # For a phone in any other language than Korean.
+        CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         ITSAppUsesNonExemptEncryption: false

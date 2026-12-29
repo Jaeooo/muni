@@ -6,10 +6,13 @@ class AppTests: XCTestCase {
     var page: XCUIElement { app.staticTexts["page"] }
     let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 
+    /// The tests know the buttons by their Korean names.
+    let korean = ["-AppleLanguages", "(ko)"]
+
     override func setUp() {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-samples", folder.appending(path: "build/samples").path]
+        app.launchArguments = korean + ["-samples", folder.appending(path: "build/samples").path]
     }
 
     func open(_ name: String) {

@@ -155,7 +155,7 @@ struct BookPage: UIViewRepresentable {
                     shown = style
                     restyle(self.style)
                 case .failure:
-                    reader.problem = "파일을 열지 못했어요"
+                    reader.problem = String(localized: "파일을 열지 못했어요")
                 }
             }
         }

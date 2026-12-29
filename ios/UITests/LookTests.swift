@@ -56,7 +56,7 @@ final class LookTests: AppTests {
 
     func testControlsInEachTheme() {
         for theme in ["sepia", "dark"] {
-            app.launchArguments = ["-samples", folder.appending(path: "build/samples").path, "-theme", theme]
+            app.launchArguments = korean + ["-samples", folder.appending(path: "build/samples").path, "-theme", theme]
             app.launch()
             open("강가의 아침")
             wait(for: "1 / ")
@@ -73,7 +73,7 @@ final class LookTests: AppTests {
     }
 
     func testAnEmptyShelf() {
-        app.launchArguments = ["-samples", "/no such folder"]
+        app.launchArguments = korean + ["-samples", "/no such folder"]
         app.launch()
         XCTAssertTrue(app.staticTexts["아직 파일이 없어요"].waitForExistence(timeout: 30))
         keep("shelf empty")

@@ -4,7 +4,7 @@ import SwiftUI
 enum Theme: String, CaseIterable {
     case light, sepia, dark
 
-    var label: String {
+    var label: LocalizedStringKey {
         switch self {
         case .light: "밝게"
         case .sepia: "종이"

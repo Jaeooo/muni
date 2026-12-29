@@ -71,7 +71,7 @@ final class EdgeTests: AppTests {
         let place = page.label
         app.terminate()
         // Without the samples, which would start afresh.
-        app.launchArguments = []
+        app.launchArguments = korean
         app.launch()
         XCTAssertTrue(app.buttons["강가의 아침"].waitForExistence(timeout: 30))
         keep("shelf with a cover")
@@ -111,7 +111,7 @@ final class EdgeTests: AppTests {
         tap(0.9)
         wait(for: "3 / 5")
         app.terminate()
-        app.launchArguments = []
+        app.launchArguments = korean
         app.launch()
         open("알파")
         wait(for: "3 / 5")

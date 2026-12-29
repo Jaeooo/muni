@@ -42,7 +42,7 @@ struct PDFPage: UIViewRepresentable {
             DispatchQueue.main.async { [self] in
                 guard let document, !document.isLocked, document.pageCount > 0 else {
                     reader.problem = document?.isLocked == true
-                        ? "암호가 걸린 파일은 아직 열 수 없어요" : "파일을 열지 못했어요"
+                        ? String(localized: "암호가 걸린 파일은 아직 열 수 없어요") : String(localized: "파일을 열지 못했어요")
                     return
                 }
                 view.document = document
