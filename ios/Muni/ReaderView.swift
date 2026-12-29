@@ -77,6 +77,8 @@ final class Reader {
 struct ReaderView: View {
     let book: Book
     let shelf: Shelf
+    /// Whether the phone is dark. The view's own scheme is that of the theme, and stays so.
+    let phone: ColorScheme
     @State private var reader = Reader()
     @State private var showsContents = false
     @State private var showsStyle = false
@@ -86,9 +88,8 @@ struct ReaderView: View {
     @AppStorage("serif") private var serif = false
     @AppStorage("theme") private var chosen: Theme?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var scheme
 
-    private var theme: Theme { chosen ?? (scheme == .dark ? .dark : .light) }
+    private var theme: Theme { chosen ?? (phone == .dark ? .dark : .light) }
 
     var body: some View {
         ZStack {
@@ -122,7 +123,7 @@ struct ReaderView: View {
         .tint(.primary)
         .sheet(isPresented: $showsContents) { contents }
         .sheet(isPresented: $showsStyle) { styles }
-        .preferredColorScheme(chosen?.scheme)
+        .preferredColorScheme(theme.scheme)
         .onAppear { shelf.opened(book) }
     }
 
@@ -131,14 +132,14 @@ struct ReaderView: View {
         HStack(spacing: 16) {
             if reader.controls && reader.pages > 1 {
                 Slider(
-                    value: .init(get: { held ?? Double(reader.page) }, set: { held = $0 }),
+                    value: .init(get: { held ?? Double(reader.page) }, set: slide),
                     in: 0...Double(reader.pages - 1)
                 ) {
                     Text("쪽")
                 } onEditingChanged: { holds in
-                    guard !holds, let held else { return }
-                    reader.jump(Int(held.rounded()))
-                    self.held = nil
+                    let last = held
+                    held = holds ? Double(reader.page) : nil
+                    if !holds, let last { reader.jump(Int(last.rounded())) }
                 }
                 .accessibilityValue("\(reader.page + 1)")
             }
@@ -155,6 +156,11 @@ struct ReaderView: View {
         .frame(height: 44)
         .background { if reader.controls { theme.ground.ignoresSafeArea(edges: .bottom) } }
         .allowsHitTesting(reader.controls)
+    }
+
+    /// A value may still come after the slider was let go, and VoiceOver never holds it.
+    private func slide(to page: Double) {
+        if held == nil { reader.jump(Int(page.rounded())) } else { held = page }
     }
 
     private var bar: some View {
@@ -194,6 +200,8 @@ struct ReaderView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .tint(.primary)
+        // A sheet does not follow the view that it came from.
+        .preferredColorScheme(theme.scheme)
         .presentationDetents([.medium, .large])
         .presentationBackground(theme.ground)
         .presentationDragIndicator(.visible)
@@ -217,6 +225,7 @@ struct ReaderView: View {
         }
         .pickerStyle(.segmented)
         .padding(24)
+        .preferredColorScheme(theme.scheme)
         .presentationDetents([.height(book.kind == "pdf" ? 110 : 210)])
         .presentationBackground(theme.ground)
         .presentationDragIndicator(.visible)

@@ -3,7 +3,6 @@ import XCTest
 /// The controls and how each screen looks.
 final class LookTests: AppTests {
     override func tearDown() {
-        XCUIDevice.shared.appearance = .light
         XCUIDevice.shared.orientation = .portrait
     }
 
@@ -66,17 +65,30 @@ final class LookTests: AppTests {
         keep("controls wide")
     }
 
-    func testTheShelfInTheDarkAndEmpty() {
-        XCUIDevice.shared.appearance = .dark
+    func testAnEmptyShelf() {
+        app.launchArguments = ["-samples", "/no such folder"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["아직 파일이 없어요"].waitForExistence(timeout: 30))
+        keep("shelf empty")
+    }
+}
+
+/// On a phone that .github/workflows/ios.yml made dark: XCUIDevice.appearance did nothing there.
+final class DarkTests: AppTests {
+    func testADarkPhone() {
         app.launch()
         XCTAssertTrue(app.buttons["강가의 아침"].waitForExistence(timeout: 30))
         sleep(2)
         keep("shelf dark")
         XCTAssertLessThan(light(0.02, 0.6), 0.3)
-        XCUIDevice.shared.appearance = .light
-        app.launchArguments = ["-samples", "/no such folder"]
-        app.launch()
-        XCTAssertTrue(app.staticTexts["아직 파일이 없어요"].waitForExistence(timeout: 30))
-        keep("shelf empty")
+        open("강가의 아침")
+        wait(for: "1 / ")
+        press("보기")
+        for (name, lightness) in [("자동", 0.0...0.2), ("밝게", 0.6...1), ("자동", 0.0...0.2)] {
+            app.buttons[name].tap()
+            sleep(2)
+            XCTAssertTrue(lightness.contains(light(0.5, 0.97)), "\(name): \(light(0.5, 0.97))")
+        }
+        keep("sheet dark phone")
     }
 }

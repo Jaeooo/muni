@@ -9,6 +9,7 @@ struct ShelfView: View {
     @State private var removing: Book?
     @State private var problem: String?
     @Environment(\.scenePhase) private var phase
+    @Environment(\.colorScheme) private var scheme
 
     private static let types = Shelf.kinds.compactMap { UTType(filenameExtension: $0) }
 
@@ -65,7 +66,7 @@ struct ShelfView: View {
         .onChange(of: phase) { if phase == .active { shelf.reload() } }
         .fullScreenCover(item: $reading) { book in
             // Another file opened from outside takes this one's place.
-            ReaderView(book: book, shelf: shelf).id(book.id)
+            ReaderView(book: book, shelf: shelf, phone: scheme).id(book.id)
         }
         .alert(
             "이 파일을 지울까요?",
