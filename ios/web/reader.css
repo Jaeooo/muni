@@ -99,7 +99,9 @@ svg {
   break-inside: avoid;
 }
 img.cover {
+  display: block;
   width: 100%;
+  max-height: none;
   height: calc(100vh - var(--top) - var(--bottom) - 4px);
 }
 .no-picture {
@@ -146,6 +148,10 @@ math[display='block'] {
 :where(:root.look) h1 {
   margin: 0.67em 0;
   font-size: 2em;
+}
+/* In a line of text, which has some room below the picture: that must not go over the page. */
+:where(:root.look) :is(img, svg) {
+  max-height: calc(100vh - var(--top) - var(--bottom) - 2em);
 }
 /* WebKit cuts a row in two at the end of a page. A table longer than a page still goes on. */
 :where(:root.look) table {
