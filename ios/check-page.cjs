@@ -106,7 +106,7 @@ async function main() {
     run(
       `(({ textAlign, textIndent }) => [textAlign, textIndent])(getComputedStyle(document.querySelector('${selector}')))`
     )
-  assert.deepEqual(await setting('#muni-chapter-2 #p3'), ['justify', '18px'])
+  assert.deepEqual(await setting('#muni-chapter-2 #p3'), ['start', '18px'])
   assert.equal((await setting('#muni-chapter-2 #p0'))[1], '0px')
   assert.equal((await setting('h1'))[0], 'center')
   assert.equal(await run('document.documentElement.lang'), 'ko')
@@ -304,7 +304,7 @@ async function main() {
     writeFileSync(join(samples, 'look.epub'), await epub(1, 1, `${mark}h1 { color: rgb(1, 2, 3) }`))
     await open('look.epub', { ...STYLE, plain })
     assert.equal(await css('h1', 'color'), color)
-    assert.equal((await setting('p'))[0], plain && !mark ? 'justify' : 'start')
+    assert.equal(await css('p', 'line-height'), plain && !mark ? '33.3px' : '31.5px')
     if (!mark) assert.equal(await css('h1', 'font-size'), cell)
   }
 
@@ -370,6 +370,10 @@ async function main() {
   ]).then(() => 0)`)
   assert.equal(await css(`${one} td`, 'border-left-style'), 'solid')
   assert.equal(await css(`${one} .mark0`, 'font-size'), '24px')
+  // The letters of a drawing are as they were.
+  assert.equal(await css(`${one} svg text`, 'font-size'), '9px')
+  assert.equal(await css(`${one} svg text`, 'font-family'), 'Arial')
+  assert.equal(await css(`${one} .formula`, 'display'), 'inline')
   assert.equal((await now()).page, (await starts())[1])
   await run(`muni.restyle(${JSON.stringify(serif)})`)
   assert.deepEqual(await now(), second)

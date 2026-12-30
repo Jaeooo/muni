@@ -42,6 +42,14 @@ p {
   text-align: justify;
   text-indent: 1em;
 }
+/* Its long English words do not divide, and would leave wide gaps in the line before them. */
+:root.book:lang(ko) p {
+  text-align: start;
+}
+/* A formula is a part of its line. */
+:where(:root.book) svg:not(.drawing) {
+  display: inline;
+}
 :root.book :is(h1, h2, h3, h4, h5, h6, hr, blockquote, ul, ol, table, pre) + p,
 :root.book :is(li, td, th, blockquote) p,
 :root.book p:first-child {

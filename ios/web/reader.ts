@@ -62,10 +62,10 @@ const ACTIVE =
   'script,style,link,meta,base,iframe,frame,frameset,object,embed,applet,portal,form,template,audio,video,noscript,title'
 
 /**
- * Leaves what is read: no scripts, and pictures from the book alone. Styles stay only if they have
- * been through `Look`.
+ * Leaves what is read: no scripts, and pictures from the book alone. Style attributes stay only on
+ * what `styled` selects, which has been through `Look`.
  */
-export function clean(body: HTMLElement, folder = FOLDER, styled = false): void {
+export function clean(body: HTMLElement, folder = FOLDER, styled = ''): void {
   const page = body.ownerDocument
   body.querySelectorAll(ACTIVE).forEach((element) => element.remove())
   // Many covers are a picture inside a drawing.
@@ -80,7 +80,7 @@ export function clean(body: HTMLElement, folder = FOLDER, styled = false): void 
     for (const { name, value } of [...element.attributes])
       if (
         /^(on|srcset$|srcdoc$|background$)/i.test(name) ||
-        (name === 'style' && !styled) ||
+        (name === 'style' && !(styled && element.matches(styled))) ||
         /^\s*(java|vb)script:/i.test(value)
       )
         element.removeAttribute(name)
@@ -410,16 +410,16 @@ export async function open(
   const [page, outline, target] = await read(name, data)
   const isBook = /\.epub$/i.test(name)
   const made = ownLook(page, target)
-  const look = new Look()
+  const look = new Look(Boolean(style.plain))
   if (isBook && !made) page.querySelectorAll<HTMLElement>('.chapter').forEach((c) => look.add(c))
   const keeps = !look.empty && !style.plain
   const root = document.documentElement
   root.lang = languageOf(/[^.]*$/.exec(name)![0].toLowerCase())
-  document.getElementById('look')!.textContent = keeps ? String(look) : made
+  document.getElementById('look')!.textContent = made || String(look)
   document.querySelector<HTMLLinkElement>('#muni')!.disabled = keeps
   root.classList.toggle('look', keeps)
   root.classList.toggle('book', isBook && !made && !keeps)
-  clean(page.body, target, keeps)
+  clean(page.body, target, made ? '' : keeps ? '*' : 'svg, svg *')
   scale = 1
   setStyle(style)
   step('placing')

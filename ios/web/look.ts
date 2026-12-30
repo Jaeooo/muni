@@ -88,6 +88,9 @@ export class Look {
   private css: string[] = []
   private sheets = new Map<string, number>()
 
+  /** `drawings`: only the look of the drawings, for a text in Muni's look. */
+  constructor(private drawings: boolean) {}
+
   /** Takes in what a chapter asks for: in the head of its file, on its body, and inside. */
   add(chapter: HTMLElement): void {
     const path = FOLDER + (chapter.dataset.file ?? '')
@@ -165,7 +168,7 @@ export class Look {
         if (rule instanceof CSSStyleRule) {
           this.fit(rule.style)
           const { cssText } = rule.style
-          return cssText && `${scoped(rule.selectorText, scope)}{${cssText}}`
+          return cssText && `${scoped(rule.selectorText, scope, this.drawings)}{${cssText}}`
         }
         const inside =
           rule instanceof CSSMediaRule
@@ -216,8 +219,8 @@ export class Look {
   }
 }
 
-/** Only for the chapters of `scope`, and as strong as before. */
-function scoped(selectors: string, scope: string): string {
+/** Only for the chapters of `scope`, or the drawings in them, and as strong as before. */
+function scoped(selectors: string, scope: string, drawings: boolean): string {
   return selectors
     .split(/,(?![^(]*\))/)
     .map((selector) => {
@@ -226,7 +229,7 @@ function scoped(selectors: string, scope: string): string {
       const inPage = main
         .replace(/(?<![\w.#-])(?:html|:root)[\w.#-]*\s*>?\s*(?=body\b)/gi, '')
         .replace(/(?<![\w.#="'-])(?:(?:html|body)(?![\w-])|:root)/gi, ':where(.chapter)')
-      return `${inPage}:where(${scope},${scope} *)${last}`
+      return `${inPage}:where(${scope},${scope} *)${drawings ? ':where(svg,svg *)' : ''}${last}`
     })
     .join(',')
 }

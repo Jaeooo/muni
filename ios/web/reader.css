@@ -152,14 +152,14 @@ math[display='block'] {
   break-inside: avoid;
 }
 /* Sizes and fonts in a drawing are its own: its letters have to stay in their boxes. */
-:root.look :is(svg, math) {
+:root:is(.look, .book) :is(svg, math) {
   --font: initial;
 }
-:root.look svg {
+:root:is(.look, .book) svg {
   --unit: 1px;
 }
 /* Dark lines need a light ground. */
-:root.look[data-theme='dark'] svg.drawing {
+:root:is(.look, .book)[data-theme='dark'] svg.drawing {
   background: #ffffff;
   color: #171717;
 }
