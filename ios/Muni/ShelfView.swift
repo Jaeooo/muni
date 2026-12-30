@@ -84,7 +84,7 @@ struct ShelfView: View {
             // Its line ends where the covers do.
             IconButton(icon: .plus, label: "파일 가져오기") { choosing = true }.padding(.trailing, -10)
         }
-        .padding(.top, 8).padding(.bottom, isLarge ? 24 : 14)
+        .padding(.top, isLarge ? 24 : 8).padding(.bottom, isLarge ? 24 : 14)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
