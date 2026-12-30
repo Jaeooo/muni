@@ -202,6 +202,8 @@ struct ReaderView: View {
             if panel == .display { display.transition(transition) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        // A panel on its way out takes no touch that is meant for the controls.
+        .allowsHitTesting(panel != nil)
     }
 
     private var contents: some View {
