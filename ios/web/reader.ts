@@ -220,6 +220,12 @@ function show(page: number, kept?: Place): void {
   post({ place })
 }
 
+const pageOfElement = (element: Element): number =>
+  pageAt((element.getClientRects()[0] ?? element.getBoundingClientRect()).left)
+
+/** The page that each entry of the contents is on, which changes with the letters and the screen. */
+const tellStarts = (): void => post({ starts: toc.map(({ target }) => pageOfElement(target)) })
+
 /** How much wider than its room each element is, 1 being as wide. */
 function crowding(elements: Element[], widthOf: (element: Element) => number): number[] {
   return elements.map((element) => {
@@ -289,6 +295,7 @@ const again = (): void => {
   shownHeight = innerHeight
   untouched = true
   show(pageOfPlace(place), place)
+  tellStarts()
 }
 
 function setStyle({ size, serif, theme }: Style): void {
@@ -300,12 +307,13 @@ function setStyle({ size, serif, theme }: Style): void {
 
 const loaded = async (serif: boolean): Promise<void> => {
   if (serif) await document.fonts.load('16px "Noto Serif KR Variable"', '가A').catch(() => [])
+  // The font is in many files: laying the text out asks for those that it needs.
+  void document.body.offsetHeight
   await document.fonts.ready
 }
 
-/** How the book looks on the shelf: the picture it begins with, or its first words. */
+/** How the book looks on the shelf: the picture it begins with, if it does. */
 interface Cover {
-  text?: string
   picture?: string
 }
 
@@ -323,7 +331,7 @@ function beginning(): Cover {
     paper.drawImage(img, 0, 0, canvas.width, canvas.height)
     return { picture: canvas.toDataURL('image/jpeg', 0.7) }
   }
-  return { text: book().innerText.slice(0, 600).trim() }
+  return {}
 }
 
 /** For the UI test: how far a book that is being opened has come, and when. */
@@ -347,11 +355,21 @@ export async function open(
   const data = new Uint8Array(await (await fetch(url)).arrayBuffer())
   step('reading')
   const [page, outline, target] = await read(name, data)
-  document.getElementById('look')!.textContent = ownLook(page, target)
+  const look = ownLook(page, target)
+  document.getElementById('look')!.textContent = look
+  document.documentElement.classList.toggle('book', /\.epub$/i.test(name) && !look)
   clean(page.body, target)
   setStyle(style)
   step('placing')
   book().replaceChildren(...page.body.childNodes)
+  // A cover fills its page.
+  const first = book().querySelector('section.chapter img')
+  if (
+    first &&
+    !first.closest('section.chapter')!.textContent!.trim() &&
+    !first.closest('section.chapter + section.chapter')
+  )
+    first.classList.add('cover')
   step('pictures')
   await Promise.all([...book().querySelectorAll('img')].map(arrived))
   step('fonts')
@@ -391,6 +409,7 @@ export async function open(
   // The same pages as last time: the page itself, since one of pictures alone has no letter.
   if (saved && saved.pages === countPages()) show(saved.page, saved)
   else show(saved ? pageOfPlace(saved) : 0)
+  tellStarts()
   step('cover')
   const cover = beginning()
   step('done')
@@ -408,8 +427,7 @@ function inChapter(chapter: number, fragment: string): Element | null {
   return (fragment && section?.querySelector(`[id="${CSS.escape(fragment)}"]`)) || section
 }
 
-const showElement = (element: Element): void =>
-  show(pageAt((element.getClientRects()[0] ?? element.getBoundingClientRect()).left))
+const showElement = (element: Element): void => show(pageOfElement(element))
 
 export const go = (entry: number): void => showElement(toc[entry].target)
 

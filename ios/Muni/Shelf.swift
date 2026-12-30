@@ -10,6 +10,8 @@ struct Book: Identifiable, Hashable {
         url.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping
     }
     var kind: String { url.pathExtension.lowercased() }
+    /// As the cover names it.
+    var kindName: String { ["md", "markdown"].contains(kind) ? "Markdown" : kind.uppercased() }
 }
 
 /// The books are the files in the app's own folder, which the Files app shows as well. Only where
@@ -19,7 +21,7 @@ final class Shelf {
     static let kinds: Set<String> = ["epub", "pdf", "md", "markdown", "txt"]
 
     private(set) var books: [Book] = []
-    /// How each book begins, once it has been opened: `text`, or `picture` as a data URL.
+    /// The `picture` that a book begins with as a data URL, once it has been opened.
     /// shortcut: small pictures in the settings file; files of their own for hundreds of books.
     private(set) var covers: [String: [String: String]] = [:]
     @ObservationIgnored private let folder = URL.documentsDirectory

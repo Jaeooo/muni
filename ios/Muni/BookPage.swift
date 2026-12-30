@@ -188,6 +188,8 @@ struct BookPage: UIViewRepresentable {
                     call(check) { [reader] in reader.check = (try? $0.get()) as? String ?? "no answer" }
                 }
                 #endif
+            } else if let starts = body["starts"] as? [Int] {
+                reader.starts = starts
             } else if let step = body["step"] as? String {
                 #if DEBUG
                 reader.check += step + " "

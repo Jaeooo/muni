@@ -1,13 +1,15 @@
 /* A page of a book is a column as wide as the screen. */
 :root {
   --ground: #ffffff;
-  --ink: #111111;
+  --ink: #171717;
   --muted: #5c5c5c;
   --line: #d8d8d8;
   --size: 18px;
-  /* Clear of the controls, which are 44px high. */
+  /* Clear of the controls, which are as high as this. */
   --top: calc(env(safe-area-inset-top, 0px) + 56px);
-  --bottom: calc(env(safe-area-inset-bottom, 0px) + 44px);
+  --bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
+  /* As `readingMargin` in ios/Muni/Design.swift. */
+  --side: 28px;
   box-sizing: border-box;
   height: 100vh;
   padding: var(--top) 0 var(--bottom);
@@ -23,19 +25,27 @@
     sans-serif;
   -webkit-text-size-adjust: none;
 }
+/* An iPad: a tenth on each side, and lines that do not get too long when it is held sideways. */
+@media (min-width: 700px) and (min-height: 700px) {
+  :root {
+    --side: max(10vw, (100vw - 880px) / 2);
+    --top: calc(env(safe-area-inset-top, 0px) + 80px);
+    --bottom: calc(env(safe-area-inset-bottom, 0px) + 80px);
+  }
+}
 /* Not before the theme is known: the app's own ground shows until then. */
 :root[data-theme] {
   background: var(--ground);
 }
 :root[data-theme='sepia'] {
   --ground: #f8f1e3;
-  --ink: #241e16;
+  --ink: #2b2620;
   --muted: #585044;
   --line: #cec3af;
 }
 :root[data-theme='dark'] {
   --ground: #121212;
-  --ink: #d6d6d6;
+  --ink: #dedede;
   --muted: #a6a6a6;
   --line: #333333;
 }
@@ -47,10 +57,10 @@
 }
 body {
   box-sizing: border-box;
-  max-width: 42rem;
-  margin: 0 auto;
+  margin: 0;
   /* Beside the notch of a phone held sideways, too. */
-  padding: 0 max(28px, env(safe-area-inset-right, 0px)) 0 max(28px, env(safe-area-inset-left, 0px));
+  padding: 0 max(var(--side), env(safe-area-inset-right, 0px)) 0
+    max(var(--side), env(safe-area-inset-left, 0px));
   overflow-wrap: anywhere;
   word-break: keep-all;
   widows: 2;
@@ -66,6 +76,7 @@ h4,
 h5,
 h6 {
   margin: 1.6em 0 0.6em;
+  font-weight: 600;
   line-height: 1.4;
   break-after: avoid;
   break-inside: avoid;
@@ -90,6 +101,33 @@ h6 {
 }
 p {
   margin: 0 0 0.9em;
+}
+/* An e-book without a look of its own is set like a printed book. */
+:root.book body {
+  line-height: 1.85;
+  word-break: normal;
+}
+:root.book p {
+  margin: 0;
+  text-align: justify;
+  text-indent: 1em;
+}
+:root.book :is(h1, h2, h3, h4, h5, h6, hr, blockquote, ul, ol, table, pre) + p,
+:root.book :is(li, td, th, blockquote) p,
+:root.book p:first-child {
+  text-indent: 0;
+}
+:root.book p:has(> img:only-child) {
+  text-indent: 0;
+}
+:root.book p + :is(ul, ol, blockquote, table, pre) {
+  margin-top: 0.9em;
+}
+:root.book h1,
+:root.book section.chapter > h2:first-child {
+  margin: 1em 0 2em;
+  font-size: 1.4em;
+  text-align: center;
 }
 p.line {
   margin: 0;
@@ -123,6 +161,10 @@ svg {
   margin: 0 auto;
   object-fit: contain;
   break-inside: avoid;
+}
+img.cover {
+  width: 100%;
+  height: calc(100vh - var(--top) - var(--bottom));
 }
 .no-picture {
   color: var(--muted);

@@ -1,29 +1,6 @@
 import Observation
 import SwiftUI
 
-enum Theme: String, CaseIterable {
-    case light, sepia, dark
-
-    var label: LocalizedStringKey {
-        switch self {
-        case .light: "밝게"
-        case .sepia: "종이"
-        case .dark: "어둡게"
-        }
-    }
-
-    /// As in ios/web/reader.css.
-    var ground: Color {
-        switch self {
-        case .light: .white
-        case .sepia: Color(red: 248 / 255, green: 241 / 255, blue: 227 / 255)
-        case .dark: Color(red: 18 / 255, green: 18 / 255, blue: 18 / 255)
-        }
-    }
-
-    var scheme: ColorScheme { self == .dark ? .dark : .light }
-}
-
 struct ReadingStyle: Equatable {
     var size: Double
     var serif: Bool
@@ -44,6 +21,8 @@ final class Reader {
     var page = 0
     var pages = 0
     var contents: [Entry] = []
+    /// The page that each entry of the contents is on.
+    var starts: [Int] = []
     var controls = false
     var problem: String?
     #if DEBUG
@@ -56,6 +35,9 @@ final class Reader {
     @ObservationIgnored var go: (Int) -> Void = { _ in }
     /// To a page, counted from 0.
     @ObservationIgnored var jump: (Int) -> Void = { _ in }
+
+    /// The entry that the reader is in.
+    var current: Int? { starts.lastIndex { $0 <= page } }
 
     /// The sides turn the page. Only the middle of the screen shows the controls, so that a touch
     /// near the top or the bottom does not; all but the sides hides them. Both from 0 to 1.
@@ -75,17 +57,34 @@ final class Reader {
 }
 
 struct ReaderView: View {
+    private enum Shown { case contents, display }
+    private struct Room: Equatable {
+        var side = 28.0
+        var height = 700.0
+
+        init() {}
+        init(_ view: GeometryProxy) {
+            let (size, edges) = (view.size, view.safeAreaInsets)
+            let screen = CGSize(
+                width: size.width + edges.leading + edges.trailing,
+                height: size.height + edges.top + edges.bottom)
+            side = max(readingMargin(screen) - max(edges.leading, edges.trailing), 0)
+            height = size.height
+        }
+    }
+
     let book: Book
     let shelf: Shelf
     /// Whether the phone is dark. The view's own scheme is that of the theme, and stays so.
     let phone: ColorScheme
     @State private var reader = Reader()
-    @State private var showsContents = false
-    @State private var showsStyle = false
-    /// Where the slider is held; the page turns when it is let go.
-    @State private var held: Double?
-    @AppStorage("size") private var size = 18.0
-    @AppStorage("serif") private var serif = false
+    @State private var panel: Shown?
+    @State private var room = Room()
+    /// Where the sliders are held.
+    @State private var heldPage: Double?
+    @State private var heldSize: Double?
+    @AppStorage("size") private var size = UIDevice.current.userInterfaceIdiom == .pad ? 20.0 : 18.0
+    @AppStorage("serif") private var serif = true
     @AppStorage("theme") private var chosen: Theme?
     @Environment(\.dismiss) private var dismiss
 
@@ -95,7 +94,7 @@ struct ReaderView: View {
         ZStack {
             theme.ground
             if let problem = reader.problem {
-                ContentUnavailableView(problem, systemImage: "book.closed")
+                Notice(text: problem, theme: theme)
             } else if book.kind == "pdf" {
                 PDFPage(book: book, shelf: shelf, reader: reader, ground: theme.ground)
             } else {
@@ -112,128 +111,197 @@ struct ReaderView: View {
         }
         .ignoresSafeArea()
         .overlay(alignment: .top) {
-            if reader.controls || reader.problem != nil { bar.transition(.opacity) }
+            if (reader.controls && panel == nil) || reader.problem != nil { bar.transition(.opacity) }
         }
         .overlay(alignment: .bottom) {
             if reader.pages > 0 { pages }
         }
+        .overlay { panels }
+        .onGeometryChange(for: Room.self) { Room($0) } action: { room = $0 }
         // Always, so that the room for the page does not change with the controls.
         .statusBarHidden()
         .persistentSystemOverlays(reader.controls ? .automatic : .hidden)
-        .tint(.primary)
-        .sheet(isPresented: $showsContents) { contents }
-        .sheet(isPresented: $showsStyle) { styles }
+        .foregroundStyle(theme.ink)
+        .tint(theme.ink)
+        // The rows and the bars have the same height with any letters.
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .preferredColorScheme(theme.scheme)
         .onAppear { shelf.opened(book) }
     }
 
+    private var bar: some View {
+        HStack(spacing: 2) {
+            IconButton(icon: .back, label: "닫기") { dismiss() }
+            Spacer()
+            if !reader.contents.isEmpty {
+                IconButton(icon: .contents, label: "목차") { show(.contents) }
+            }
+            if reader.problem == nil {
+                Button { show(.display) } label: {
+                    Text("가").font(.serif(19)).frame(width: 44, height: 44).contentShape(.rect)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("보기")
+            }
+        }
+        .padding(.horizontal, 14)
+        .background(theme.ground)
+    }
+
     /// As high as the room that ios/web/reader.css leaves below the text.
     private var pages: some View {
-        HStack(spacing: 16) {
+        let page = Int(heldPage ?? Double(reader.page)) + 1
+        return VStack(spacing: 0) {
             if reader.controls && reader.pages > 1 {
-                Slider(
-                    value: .init(get: { held ?? Double(reader.page) }, set: slide),
-                    in: 0...Double(reader.pages - 1)
-                ) {
-                    Text("쪽")
-                } onEditingChanged: { holds in
-                    let last = held
-                    held = holds ? Double(reader.page) : nil
-                    if !holds, let last { reader.jump(Int(last.rounded())) }
-                }
-                .accessibilityValue("\(reader.page + 1)")
+                ThinSlider(
+                    label: "쪽", value: Double(reader.page + 1), range: 1...Double(reader.pages),
+                    theme: theme,
+                    held: .init(get: { heldPage.map { $0 + 1 } }, set: { heldPage = $0.map { $0 - 1 } })
+                ) { reader.jump(Int($0) - 1) }
+            } else {
+                Spacer()
             }
-            Text("\(Int((held ?? Double(reader.page)).rounded()) + 1) / \(reader.pages)")
-                .font(.caption2.monospacedDigit())
-                .foregroundStyle(.secondary)
+            Text(verbatim: reader.controls ? "\(page) / \(reader.pages)" : "\(page)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(theme.muted)
+                .frame(height: 24)
+                .accessibilityLabel(Text(verbatim: "\(page) / \(reader.pages)"))
                 .accessibilityIdentifier("page")
                 #if DEBUG
                 .accessibilityValue(reader.check)
                 #endif
         }
-        .padding(.horizontal, 28)
+        .padding(.horizontal, room.side)
         .frame(maxWidth: .infinity)
-        .frame(height: 44)
+        .frame(height: 60)
         .background { if reader.controls { theme.ground.ignoresSafeArea(edges: .bottom) } }
         .allowsHitTesting(reader.controls)
     }
 
-    /// A value may still come after the slider was let go, and VoiceOver never holds it.
-    private func slide(to page: Double) {
-        if held == nil { reader.jump(Int(page.rounded())) } else { held = page }
+    private func show(_ panel: Shown?) {
+        withAnimation(.easeOut(duration: 0.2)) { self.panel = panel }
     }
 
-    private var bar: some View {
-        HStack(spacing: 4) {
-            Button("닫기", systemImage: "chevron.left") { dismiss() }.modifier(BarButton())
-            Text(book.title).font(.subheadline.weight(.medium)).lineLimit(1)
-                .frame(maxWidth: .infinity)
-            if !reader.contents.isEmpty {
-                Button("목차", systemImage: "list.bullet") { showsContents = true }.modifier(BarButton())
+    private var panels: some View {
+        ZStack(alignment: .bottom) {
+            if panel != nil {
+                Color.clear.contentShape(.rect).ignoresSafeArea()
+                    .onTapGesture { show(nil) }
+                    .accessibilityHidden(true)
             }
-            if reader.problem == nil {
-                Button("보기", systemImage: "textformat.size") { showsStyle = true }.modifier(BarButton())
-            } else {
-                Color.clear.frame(width: 44, height: 44)
-            }
+            if panel == .contents { contents.transition(.move(edge: .bottom)) }
+            if panel == .display { display.transition(.move(edge: .bottom)) }
         }
-        .padding(.horizontal, 8)
-        .background(theme.ground)
-        .overlay(alignment: .bottom) { Divider() }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
 
     private var contents: some View {
-        NavigationStack {
-            List(reader.contents) { entry in
-                Button {
-                    showsContents = false
-                    reader.controls = false
-                    reader.go(entry.id)
-                } label: {
-                    Text(entry.title).padding(.leading, Double(max(entry.level - 1, 0)) * 16)
+        let current = reader.current
+        return Panel(theme: theme, side: room.side) { show(nil) } heading: {
+            Text(book.title).font(.serif(24, bold: true)).lineLimit(2)
+                .padding(.top, 30).padding(.bottom, 20)
+                .accessibilityAddTraits(.isHeader)
+        } content: {
+            ScrollViewReader { list in
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(reader.contents) { entry in row(entry, isCurrent: entry.id == current) }
+                    }
                 }
-                .listRowBackground(theme.ground)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .navigationTitle("목차")
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .tint(.primary)
-        // A sheet does not follow the view that it came from.
-        .preferredColorScheme(theme.scheme)
-        .presentationDetents([.medium, .large])
-        .presentationBackground(theme.ground)
-        .presentationDragIndicator(.visible)
-    }
-
-    private var styles: some View {
-        VStack(spacing: 20) {
-            Picker("테마", selection: $chosen) {
-                // As the phone is.
-                Text("자동").tag(Theme?.none)
-                ForEach(Theme.allCases, id: \.self) { Text($0.label).tag(Theme?.some($0)) }
-            }
-            // The pages of a PDF are as they are.
-            if book.kind != "pdf" {
-                Picker("글꼴", selection: $serif) {
-                    Text("고딕").tag(false)
-                    Text("명조").tag(true)
-                }
-                Stepper("글자 크기 \(Int(size))", value: $size, in: 14...30, step: 1)
+                .scrollIndicators(.hidden)
+                .scrollBounceBehavior(.basedOnSize)
+                // As high as the list, up to most of the screen.
+                .frame(height: min(Double(reader.contents.count) * 46, room.height * 0.72))
+                .onAppear { if let current { list.scrollTo(current, anchor: .center) } }
             }
         }
-        .pickerStyle(.segmented)
-        .padding(24)
-        .preferredColorScheme(theme.scheme)
-        .presentationDetents([.height(book.kind == "pdf" ? 110 : 210)])
-        .presentationBackground(theme.ground)
-        .presentationDragIndicator(.visible)
     }
-}
 
-private struct BarButton: ViewModifier {
-    func body(content: Content) -> some View {
-        content.labelStyle(.iconOnly).frame(width: 44, height: 44).contentShape(.rect)
+    private func row(_ entry: Reader.Entry, isCurrent: Bool) -> some View {
+        let page = reader.starts.indices.contains(entry.id) ? "\(reader.starts[entry.id] + 1)" : ""
+        return Button {
+            show(nil)
+            reader.show(false)
+            reader.go(entry.id)
+        } label: {
+            HStack(spacing: 16) {
+                Text(entry.title).font(.serif(16, bold: isCurrent)).lineLimit(1)
+                    .padding(.leading, Double(max(entry.level - 1, 0)) * 16)
+                Spacer(minLength: 0)
+                Text(verbatim: page).font(.footnote.monospacedDigit())
+                    .foregroundStyle(isCurrent ? theme.ink : theme.muted)
+            }
+            .frame(height: 46)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(entry.title)
+        .accessibilityValue(page)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+
+    private var display: some View {
+        Panel(theme: theme, side: room.side) { show(nil) } heading: {
+            VStack(spacing: 24) {
+                // The pages of a PDF are as they are.
+                if book.kind != "pdf" {
+                    HStack(spacing: 18) {
+                        Text("가").font(.serif(14))
+                        ThinSlider(
+                            label: "글자 크기", value: size, range: 14...30, theme: theme, held: $heldSize
+                        ) { size = $0 }
+                        Text("가").font(.serif(24))
+                    }
+                    .frame(height: 44)
+                    HStack(spacing: 12) {
+                        tile("명조", isChosen: serif, ground: .clear) {
+                            Text("오늘 읽는 책").font(.serif(16))
+                        } choose: { serif = true }
+                        tile("고딕", isChosen: !serif, ground: .clear) {
+                            Text("오늘 읽는 책").font(.callout)
+                        } choose: { serif = false }
+                    }
+                }
+                HStack(spacing: 12) {
+                    // As the phone is.
+                    tile("자동", isChosen: chosen == nil, ground: Self.half) { Color.clear } choose: { chosen = nil }
+                    ForEach(Theme.allCases, id: \.self) { theme in
+                        tile(theme.label, isChosen: chosen == theme, ground: theme.ground) {
+                            Text("가").font(.serif(20)).foregroundStyle(theme.ink)
+                        } choose: { chosen = theme }
+                    }
+                }
+            }
+            .padding(.top, 24).padding(.bottom, 6)
+        } content: {
+            EmptyView()
+        }
+    }
+
+    private static let half = LinearGradient(
+        stops: [.init(color: Theme.light.ground, location: 0.5), .init(color: Theme.dark.ground, location: 0.5)],
+        startPoint: .topLeading, endPoint: .bottomTrailing)
+
+    private func tile(
+        _ label: LocalizedStringKey, isChosen: Bool, ground: some ShapeStyle,
+        @ViewBuilder sample: () -> some View, choose: @escaping () -> Void
+    ) -> some View {
+        Button(action: choose) {
+            VStack(spacing: 8) {
+                sample()
+                    .frame(maxWidth: .infinity).frame(height: 64)
+                    .background(ground)
+                    .overlay {
+                        Rectangle().strokeBorder(
+                            isChosen ? theme.ink : theme.line, lineWidth: isChosen ? 1.5 : 1)
+                    }
+                Text(label).font(.caption.weight(isChosen ? .semibold : .regular))
+                    .foregroundStyle(isChosen ? theme.ink : theme.muted)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
 }

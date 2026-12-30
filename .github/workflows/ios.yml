@@ -16,6 +16,10 @@ jobs:
       fail-fast: false
       matrix:
         tests: [ReadingTests, LookTests, DarkTests, EdgeTests, LongTests]
+        device: [iPhone]
+        include:
+          - tests: LookTests
+            device: iPad Pro 13
     env:
       ELECTRON_SKIP_BINARY_DOWNLOAD: 1
     steps:
@@ -32,7 +36,7 @@ jobs:
           phone=$(xcrun simctl list devices available --json | node -e '
             const { devices } = JSON.parse(require("fs").readFileSync(0, "utf8"))
             const phones = Object.entries(devices).filter(([name]) => name.includes("iOS")).flatMap(([, list]) => list)
-            console.log(phones.filter(({ name }) => name.startsWith("iPhone")).at(-1).udid)')
+            console.log(phones.filter(({ name }) => name.startsWith("${{ matrix.device }}")).at(-1).udid)')
           # A new simulator takes up to a minute for its first web page: Safari takes that minute.
           xcrun simctl bootstatus "$phone" -b
           if [ ${{ matrix.tests }} = DarkTests ]; then xcrun simctl ui "$phone" appearance dark; fi
@@ -47,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ${{ matrix.tests }}
+          name: ${{ matrix.tests }}${{ matrix.device != 'iPhone' && '-iPad' || '' }}
           path: |
             ios/build/pictures
             ios/build/xcode.log

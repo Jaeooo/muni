@@ -96,7 +96,7 @@ final class ShotsTests: AppTests {
     }
 
     private func hideControls() {
-        if app.sliders.firstMatch.exists || app.buttons.count > 0 { tap(0.5) }
+        if app.sliders.firstMatch.exists { tap(0.5) }
         sleep(2)
         XCTAssertFalse(app.sliders.firstMatch.exists)
     }

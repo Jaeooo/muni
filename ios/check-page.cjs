@@ -100,6 +100,18 @@ async function main() {
     /^3장/
   )
 
+  // Set like a printed book, and the page of each chapter is told.
+  const starts = () => run('places.filter((m) => m.starts).at(-1).starts')
+  const setting = (selector) =>
+    run(
+      `(({ textAlign, textIndent }) => [textAlign, textIndent])(getComputedStyle(document.querySelector('${selector}')))`
+    )
+  assert.deepEqual(await setting('#muni-chapter-2 #p3'), ['justify', '18px'])
+  assert.equal((await setting('#muni-chapter-2 #p0'))[1], '0px')
+  assert.equal((await setting('h1'))[0], 'center')
+  const chapters = await starts()
+  assert.deepEqual([chapters.length, chapters[0], chapters[2]], [6, 1, third.page])
+
   // Turned by hand, then larger letters, a serif and back: the same place and the same pages.
   const touch = () => run(`dispatchEvent(new Event('touchstart'));0`)
   await touch()
@@ -111,6 +123,13 @@ async function main() {
   await run(`muni.restyle({ size: 24, serif: true, theme: 'sepia' })`)
   const larger = await now()
   assert.ok(larger.pages > before.pages)
+  assert.ok((await starts())[5] > chapters[5])
+  // Every file of the font has come before the pages are counted.
+  await wait(500)
+  assert.equal(
+    await run('Math.round(document.documentElement.scrollWidth / innerWidth)'),
+    larger.pages
+  )
   assert.equal(larger.letter, before.letter)
   assert.ok(await run(`document.body.innerText.length > 0 && scrollX % innerWidth === 0`))
   await shot('epub-sepia-serif')
@@ -124,10 +143,10 @@ async function main() {
     await wait(300)
   }
   await run(`muni.turning(${before.page + 1})`)
-  await bottom(45)
+  await bottom(61)
   assert.equal((await now()).page, before.page + 1)
   await run(`muni.turning(${before.page})`)
-  await bottom(44)
+  await bottom(60)
   assert.deepEqual(await now(), before)
 
   // Turned to the side and back.
@@ -149,10 +168,33 @@ async function main() {
   await run(`muni.turning(${aside.page})`)
   await run(`scrollBy({ left: innerWidth, behavior: 'instant' })`)
   await wait(300)
+  // Back to the letter that the last turned page began with.
+  const wide = await now()
   await shot('epub-wide')
   window.setContentSize(393, 852)
   await wait(400)
-  assert.deepEqual(await now(), before)
+  assert.equal((await now()).letter, wide.letter)
+  assert.ok(Math.abs((await now()).page - before.page) <= 1)
+
+  // An iPad: a tenth on each side, and no line longer than 880 pixels.
+  for (const [width, height, side] of [
+    [1032, 1376, 103],
+    [1376, 1032, 248]
+  ]) {
+    window.setContentSize(width, height)
+    await wait(400)
+    await run(`muni.restyle(${JSON.stringify({ size: 20, serif: true, theme: 'light' })})`)
+    checked += await whole()
+    assert.equal(
+      await run('Math.round(parseFloat(getComputedStyle(document.body).paddingLeft))'),
+      side
+    )
+    await run('muni.go(0)')
+    await shot(`ipad-${width}`)
+  }
+
+  window.setContentSize(393, 852)
+  await wait(400)
 
   // Opened again, as it was and with other letters.
   await open('강가의 아침.epub', STYLE, before)
@@ -166,7 +208,7 @@ async function main() {
     await run('Math.round(document.documentElement.scrollWidth / innerWidth)')
   )
   assert.equal(less.letter, before.letter)
-  await bottom(44)
+  await bottom(60)
   assert.deepEqual(await now(), before)
   await open('강가의 아침.epub', { ...STYLE, size: 24 }, before)
   await run(`muni.restyle(${JSON.stringify(STYLE)})`)
@@ -180,7 +222,7 @@ async function main() {
   assert.equal((await now()).page, 0)
   await run(`muni.restyle(${JSON.stringify({ ...STYLE, size: 24 })})`)
   assert.equal((await now()).page, 0)
-  await bottom(44)
+  await bottom(60)
   await run(`muni.restyle(${JSON.stringify(STYLE)})`)
   assert.deepEqual(await now(), cover0)
   await open('강가의 아침.epub', { ...STYLE, size: 24 }, cover0)
@@ -199,9 +241,10 @@ async function main() {
     (await open('읽기 좋은 문서.md', { ...STYLE, theme: 'dark' })).map((e) => e.title),
     ['읽기 좋은 문서', '표와 코드', '수식', '긴 표', '긴 글']
   )
+  assert.equal((await setting('p'))[0], 'start')
   await shot('markdown-dark')
   checked += await whole()
-  assert.match(cover.text, /^읽기 좋은 문서/)
+  assert.deepEqual(cover, {})
   for (const size of [14, 30]) {
     await run(`muni.restyle(${JSON.stringify({ size, serif: false, theme: 'dark' })})`)
     checked += await whole()
@@ -222,7 +265,7 @@ async function main() {
       `[...document.querySelectorAll('table,pre')].every((e) => [...e.getClientRects()].every((b) => b.width <= innerWidth))`
     )
   )
-  const wide = await run(`[...document.querySelectorAll('td,math')].filter((e) =>
+  const tooWide = await run(`[...document.querySelectorAll('td,math')].filter((e) =>
     [e, ...(e.tagName === 'math' ? e.children : [])].flatMap((part) => [...part.getClientRects()]).some((b) =>
       Math.floor((b.left + scrollX + 1) / innerWidth) !== Math.floor((b.right + scrollX - 1) / innerWidth)
     )).length`)
@@ -234,7 +277,7 @@ async function main() {
     })
   }).length`)
   assert.equal(outside, 0, 'a formula is wider than its paragraph')
-  assert.equal(wide, 0, 'a table or a formula is wider than the page')
+  assert.equal(tooWide, 0, 'a table or a formula is wider than the page')
   assert.equal(
     await run(`[...document.querySelectorAll('table')].at(-1).style.fontSize`),
     '',
@@ -247,11 +290,12 @@ async function main() {
   const color = `getComputedStyle(document.querySelector('h1')).color`
   for (const [mark, expected] of [
     ['/* muni-book */', 'rgb(1, 2, 3)'],
-    ['', 'rgb(17, 17, 17)']
+    ['', 'rgb(23, 23, 23)']
   ]) {
     writeFileSync(join(samples, 'look.epub'), await epub(1, 1, `${mark}h1 { color: rgb(1, 2, 3) }`))
     await open('look.epub')
     assert.equal(await run(color), expected)
+    assert.equal((await setting('p'))[0], mark ? 'start' : 'justify')
   }
 
   console.log(`${checked} lines, none cut`)

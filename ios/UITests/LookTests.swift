@@ -8,9 +8,12 @@ final class LookTests: AppTests {
 
     func testTheSliderGoesToAPage() {
         app.launch()
-        for (name, pages) in [("강가의 아침", 31), ("알파", 5)] {
+        for name in ["강가의 아침", "알파"] {
             open(name)
-            wait(for: "1 / \(pages)")
+            wait(for: "1 / ")
+            // Once the fonts are there, too.
+            sleep(2)
+            let pages = Int(page.label.components(separatedBy: " / ")[1])!
             tap(0.5)
             let slider = app.sliders.firstMatch
             XCTAssertTrue(slider.waitForExistence(timeout: 30))
@@ -39,7 +42,6 @@ final class LookTests: AppTests {
         for (name, lightness) in [("어둡게", 0.0...0.2), ("종이", 0.6...0.97), ("밝게", 0.6...1), ("어둡게", 0.0...0.2), ("자동", 0.6...1)] {
             app.buttons[name].tap()
             sleep(2)
-            // The sheet has the ground of the page; the page itself is dimmed behind it.
             let ground = light(0.5, 0.97)
             XCTAssertTrue(lightness.contains(ground), "\(name): \(ground)")
             keep("sheet \(name)")
@@ -70,12 +72,50 @@ final class LookTests: AppTests {
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(3)
         keep("controls wide")
+        app.buttons["보기"].tap()
+        sleep(1)
+        keep("sheet wide")
+        app.buttons["밝게"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+        app.buttons["목차"].tap()
+        sleep(1)
+        keep("sheet contents wide")
+        app.buttons["2장. 강가의 아침"].tap()
+        sleep(1)
+        keep("reading wide")
+        press("닫기")
+        XCTAssertTrue(app.buttons["강가의 아침"].waitForExistence(timeout: 30))
+        sleep(1)
+        keep("shelf wide")
+    }
+
+    /// The panel goes with a pull at its heading and stays with a small one.
+    func testThePanelIsPulledDown() {
+        app.launch()
+        open("강가의 아침")
+        wait(for: "1 / ")
+        press("목차")
+        let heading = app.staticTexts["강가의 아침"]
+        XCTAssertTrue(heading.waitForExistence(timeout: 30))
+        let start = heading.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: 250)))
+        XCTAssertTrue(heading.waitForNonExistence(timeout: 10))
+        // The size is set when the slider is let go.
+        let before = page.label
+        app.buttons["보기"].tap()
+        let slider = app.sliders["글자 크기"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 30))
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).press(
+            forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        keep("sheet large letters")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        XCTAssertTrue(page(becomes: NSPredicate(format: "label != %@", before)))
     }
 
     func testAnEmptyShelf() {
         app.launchArguments = korean + ["-samples", "/no such folder"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["아직 파일이 없어요"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.buttons["서재가 비어 있어요"].waitForExistence(timeout: 30))
         keep("shelf empty")
     }
 }

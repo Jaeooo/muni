@@ -73,6 +73,7 @@ struct PDFPage: UIViewRepresentable {
                 if let place, let title = child.label, !title.isEmpty {
                     reader.contents.append(.init(id: places.count, title: title, level: level))
                     places.append(place)
+                    reader.starts.append(place.page.flatMap { view?.document?.index(for: $0) } ?? 0)
                 }
                 read(child, level: level + 1)
             }
