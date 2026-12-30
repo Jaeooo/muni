@@ -5,8 +5,12 @@ struct ReadingStyle: Equatable {
     var size: Double
     var serif: Bool
     var theme: Theme
+    /// An e-book in Muni's look instead of its own.
+    var plain: Bool
 
-    var values: [String: Any] { ["size": size, "serif": serif, "theme": theme.rawValue] }
+    var values: [String: Any] {
+        ["size": size, "serif": serif, "theme": theme.rawValue, "plain": plain]
+    }
 }
 
 /// What the page of a book and the controls around it share.
@@ -24,6 +28,8 @@ final class Reader {
     /// The page that each entry of the contents is on.
     var starts: [Int] = []
     var controls = false
+    /// The book has a look of its own, which can be turned off.
+    var hasLook = false
     var problem: String?
     #if DEBUG
     /// What the UI test's own look at the page found.
@@ -88,6 +94,7 @@ struct ReaderView: View {
     @AppStorage("size") private var size = UIDevice.current.userInterfaceIdiom == .pad ? 20.0 : 18.0
     @AppStorage("serif") private var serif = true
     @AppStorage("theme") private var chosen: Theme?
+    @AppStorage("plain") private var plain = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -103,7 +110,7 @@ struct ReaderView: View {
             } else {
                 BookPage(
                     book: book, shelf: shelf, reader: reader,
-                    style: ReadingStyle(size: size, serif: serif, theme: theme))
+                    style: ReadingStyle(size: size, serif: serif, theme: theme, plain: plain))
                 if reader.pages == 0 {
                     ProgressView()
                         #if DEBUG
@@ -131,6 +138,7 @@ struct ReaderView: View {
         .preferredColorScheme(theme.scheme)
         .sensoryFeedback(.selection, trigger: chosen)
         .sensoryFeedback(.selection, trigger: serif)
+        .sensoryFeedback(.selection, trigger: plain)
         // One for each step of the size, none when the dot is let go.
         .sensoryFeedback(.selection, trigger: heldSize) { _, size in size != nil }
         .onAppear { shelf.opened(book) }
@@ -281,6 +289,10 @@ struct ReaderView: View {
                             Text("가").font(.serif(20)).foregroundStyle(theme.ink)
                         } choose: { chosen = theme }
                     }
+                }
+                if reader.hasLook {
+                    CheckRow(label: "무늬 스타일로 보기", isOn: plain, theme: theme) { plain.toggle() }
+                        .padding(.vertical, -8)
                 }
             }
             .padding(.top, 24).padding(.bottom, 6)

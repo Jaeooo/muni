@@ -252,7 +252,7 @@ async function epub(path: string, dir: string): Promise<{ target: string; html: 
     spine.map(async (name, index) => {
       const xhtml = await text(name)
       if (index === 0) head = (xhtml.match(/<link\b[^>]*stylesheet[^>]*>/gi) ?? []).join('')
-      return `<section class="chapter" id="muni-chapter-${index}">${linkedInPage(bodyOf(xhtml), spine, name)}</section>`
+      return `<section class="chapter" id="muni-chapter-${index}" data-file="${escapeHtml(name)}">${linkedInPage(bodyOf(xhtml), spine, name)}</section>`
     })
   )
   head += outlineMeta(await bookOutline(book).catch(() => []))

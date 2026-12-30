@@ -1,0 +1,132 @@
+/* How Muni sets a text that has no look of its own. reader.ts turns this off for the others. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  margin: 1.6em 0 0.6em;
+  font-weight: 600;
+}
+#book > :first-child,
+section.chapter > :first-child {
+  margin-top: 0;
+}
+h1 {
+  font-size: 1.55em;
+}
+h2 {
+  font-size: 1.3em;
+}
+h3 {
+  font-size: 1.12em;
+}
+h4,
+h5,
+h6 {
+  font-size: 1em;
+}
+p {
+  margin: 0 0 0.9em;
+}
+/* An e-book without a look of its own is set like a printed book. */
+:root.book body {
+  line-height: 1.85;
+  word-break: normal;
+}
+:root.book p {
+  margin: 0;
+  /* Only in a language that the book names, and never in Korean. */
+  -webkit-hyphens: auto;
+  hyphens: auto;
+  text-align: justify;
+  text-indent: 1em;
+}
+:root.book :is(h1, h2, h3, h4, h5, h6, hr, blockquote, ul, ol, table, pre) + p,
+:root.book :is(li, td, th, blockquote) p,
+:root.book p:first-child {
+  text-indent: 0;
+}
+:root.book p:has(> img:only-child) {
+  text-indent: 0;
+}
+:root.book p + :is(ul, ol, blockquote, table, pre) {
+  margin-top: 0.9em;
+}
+:root.book h1,
+:root.book section.chapter > h2:first-child {
+  margin: 1em 0 2em;
+  font-size: 1.4em;
+  text-align: center;
+}
+ul,
+ol {
+  margin: 0 0 0.9em;
+  padding-left: 1.4em;
+}
+.contains-task-list {
+  padding-left: 0;
+  list-style: none;
+}
+/* A box of our own: that of iOS is blue. */
+input[type='checkbox'] {
+  box-sizing: border-box;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.35em 0 0;
+  border: 1.4px solid var(--ink);
+  border-radius: 0;
+  appearance: none;
+  vertical-align: -0.1em;
+  opacity: 1;
+}
+input[type='checkbox']:checked {
+  background: linear-gradient(var(--ink), var(--ink)) center / 0.45em 0.45em no-repeat;
+}
+blockquote {
+  margin: 0 0 0.9em;
+  padding-left: 1em;
+  border-left: 2px solid var(--line);
+  color: var(--muted);
+}
+img,
+svg {
+  display: block;
+  margin: 0 auto;
+}
+code,
+pre {
+  font-size: 0.82em;
+}
+pre {
+  margin: 0 0 1em;
+  padding: 0.8em 1em;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  line-height: 1.55;
+}
+pre code {
+  font-size: 1em;
+}
+table {
+  width: 100%;
+  margin: 0 0 1em;
+  border-collapse: collapse;
+  font-size: 0.82em;
+  line-height: 1.5;
+}
+th,
+td {
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+hr {
+  margin: 1.6em 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+math[display='block'] {
+  margin: 1em 0;
+}

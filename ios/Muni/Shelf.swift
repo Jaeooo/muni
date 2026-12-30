@@ -112,7 +112,7 @@ final class Shelf {
         for old in (try? files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [] {
             try? files.removeItem(at: old)
         }
-        for key in ["places", "opened", "covers", "size", "serif", "theme"] { store.removeObject(forKey: key) }
+        for key in ["places", "opened", "covers", "size", "serif", "theme", "plain"] { store.removeObject(forKey: key) }
         for file in (try? files.contentsOfDirectory(at: samples, includingPropertiesForKeys: nil)) ?? [] {
             try? files.copyItem(at: file, to: folder.appending(path: file.lastPathComponent))
         }

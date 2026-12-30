@@ -15,12 +15,15 @@ import { convertToHtml, type OutlineEntry } from '../../src/main/convert'
 import { decodeText } from '../../src/main/text-file'
 import { fenceFrontMatter } from '../../src/renderer/src/markdown/front-matter'
 import { FOLDER, setInput, written } from '../../src/tauri/node/fs'
+import { Look, pathFrom } from './look'
 
 export interface Style {
   /** In CSS pixels. */
   size: number
   serif: boolean
   theme: 'light' | 'sepia' | 'dark'
+  /** An e-book in Muni's look instead of its own. */
+  plain?: boolean
 }
 
 /** Where the reader is: the page, and the first letter on it for when the pages change. */
@@ -58,17 +61,11 @@ const TYPES: Record<string, string> = {
 const ACTIVE =
   'script,style,link,meta,base,iframe,frame,frameset,object,embed,applet,portal,form,template,audio,video,noscript,title'
 
-/** `src` as a path in the book, which is what the converter wrote its files under. */
-function pathFrom(folder: string, src: string): string {
-  try {
-    return decodeURIComponent(new URL(src, `book://x${folder}`).pathname)
-  } catch {
-    return ''
-  }
-}
-
-/** Leaves what is read: no scripts, no styles of the book's own, and pictures from the book alone. */
-export function clean(body: HTMLElement, folder = FOLDER): void {
+/**
+ * Leaves what is read: no scripts, and pictures from the book alone. Styles stay only if they have
+ * been through `Look`.
+ */
+export function clean(body: HTMLElement, folder = FOLDER, styled = false): void {
   const page = body.ownerDocument
   body.querySelectorAll(ACTIVE).forEach((element) => element.remove())
   // Many covers are a picture inside a drawing.
@@ -81,9 +78,9 @@ export function clean(body: HTMLElement, folder = FOLDER): void {
   })
   body.querySelectorAll('*').forEach((element) => {
     for (const { name, value } of [...element.attributes])
-      // shortcut: a book's own look goes, italics by class included; keep parts of it when missed.
       if (
-        /^(on|style$|srcset$|srcdoc$|background$)/i.test(name) ||
+        /^(on|srcset$|srcdoc$|background$)/i.test(name) ||
+        (name === 'style' && !styled) ||
         /^\s*(java|vb)script:/i.test(value)
       )
         element.removeAttribute(name)
@@ -91,7 +88,8 @@ export function clean(body: HTMLElement, folder = FOLDER): void {
   body.querySelectorAll('img').forEach((img) => {
     const src = img.getAttribute('src') ?? ''
     if (/^data:image\//i.test(src)) return
-    const path = pathFrom(folder, src)
+    const file = img.closest<HTMLElement>('[data-file]')?.dataset.file
+    const path = pathFrom(file ? FOLDER + file : folder, src)
     const data = written.get(path)
     if (data) {
       const type = TYPES[/[^.]*$/.exec(path)![0].toLowerCase()] ?? ''
@@ -107,7 +105,7 @@ export function clean(body: HTMLElement, folder = FOLDER): void {
   })
 }
 
-/** The look of a book that was made for Muni; its style sheet says so. Others get the app's own. */
+/** The look of a book that was made for Muni, on top of the app's own; its style sheet says so. */
 const OWN_LOOK = '/* muni-book */'
 
 function ownLook(page: Document, folder: string): string {
@@ -257,11 +255,21 @@ function formulaWidth(math: Element): number {
 
 const tableWidth = (table: Element): number => table.getBoundingClientRect().width
 
+const sizeOf = (element: Element): number => parseFloat(getComputedStyle(element).fontSize)
+
+/** The sizes that a book gives to a table or a formula itself. */
+const ownSizes = new WeakMap<Element, string>()
+
 /** Formulas do not break into lines: they, and the tables they are in, shrink to the page. */
 function fit(): void {
   const tables = [...book().querySelectorAll('table')]
   const formulas = [...book().querySelectorAll<HTMLElement>('math')]
-  for (const { style } of [...tables, ...formulas]) style.fontSize = style.overflowWrap = ''
+  for (const element of [...tables, ...formulas]) {
+    const { style } = element
+    if (!ownSizes.has(element)) ownSizes.set(element, style.fontSize)
+    style.fontSize = ownSizes.get(element)!
+    style.overflowWrap = ''
+  }
   // One long page of the same width: what is cut by the end of a page measures wrong.
   const { style: root } = document.documentElement
   root.columnWidth = 'auto'
@@ -273,11 +281,14 @@ function fit(): void {
     least: number
   ): void => {
     const scale = elements.map(() => 1)
+    const sizes = elements.map((element) =>
+      styled() ? sizeOf(element) / sizeOf(element.parentElement!) : size
+    )
     for (let turn = 0; turn < 2; turn++)
       crowding(elements, widthOf).forEach((by, i) => {
         if (by <= 1.001) return
         scale[i] = Math.max(least, (scale[i] / by) * 0.98)
-        elements[i].style.fontSize = `${size * scale[i]}em`
+        elements[i].style.fontSize = `${sizes[i] * scale[i]}em`
       })
   }
   shrink(tables, tableWidth, 0.82, 0.6)
@@ -307,9 +318,15 @@ const again = (): void => {
   tellStarts()
 }
 
+/** Whether the book is in its own look. */
+const styled = (): boolean => document.documentElement.classList.contains('look')
+
+/** By how much the letters of a book are to grow so that its text has the size the reader chose. */
+let scale = 1
+
 function setStyle({ size, serif, theme }: Style): void {
   const root = document.documentElement
-  root.style.setProperty('--size', `${size}px`)
+  root.style.setProperty('--size', `${size * scale}px`)
   root.dataset.theme = theme
   root.classList.toggle('serif', serif)
 }
@@ -319,6 +336,23 @@ const loaded = async (serif: boolean): Promise<void> => {
   // The font is in many files: laying the text out asks for those that it needs.
   void document.body.offsetHeight
   await document.fonts.ready
+}
+
+/** A book may set all its text in small letters: how much smaller than `size` most of it is. */
+function smaller(size: number): number {
+  const counts = new Map<number, number>()
+  book()
+    .querySelectorAll(':not(svg, svg *, math, math *, pre, pre *)')
+    .forEach((element) => {
+      let count = 0
+      for (const node of element.childNodes)
+        if (node instanceof Text) count += node.data.trim().length
+      if (!count) return
+      const own = Math.round(sizeOf(element) * 10) / 10
+      counts.set(own, (counts.get(own) ?? 0) + count)
+    })
+  const [[most] = [size]] = [...counts].sort(([, a], [, b]) => b - a)
+  return Math.min(Math.max(size / most, 0.5), 2)
 }
 
 /** How the book looks on the shelf: the picture it begins with, if it does. */
@@ -355,22 +389,42 @@ const arrived = (img: HTMLImageElement): Promise<unknown> | undefined =>
         img.addEventListener('error', done)
       })
 
+/** `look`: the book has one of its own, which `Style.plain` turns off. */
+interface Opened {
+  toc: Entry[]
+  cover: Cover
+  look: boolean
+}
+
+/** What is open. `plain`: in Muni's look though it has its own; nothing if it has none. */
+let shown: { name: string; url: string; plain?: boolean } | undefined
+
 export async function open(
   name: string,
   url: string,
   style: Style,
   saved?: Place
-): Promise<{ toc: Entry[]; cover: Cover }> {
+): Promise<Opened> {
   const data = new Uint8Array(await (await fetch(url)).arrayBuffer())
   step('reading')
   const [page, outline, target] = await read(name, data)
-  const look = ownLook(page, target)
-  document.documentElement.lang = languageOf(/[^.]*$/.exec(name)![0].toLowerCase())
-  document.getElementById('look')!.textContent = look
-  document.documentElement.classList.toggle('book', /\.epub$/i.test(name) && !look)
-  clean(page.body, target)
+  const isBook = /\.epub$/i.test(name)
+  const made = ownLook(page, target)
+  const look = new Look()
+  if (isBook && !made) page.querySelectorAll<HTMLElement>('.chapter').forEach((c) => look.add(c))
+  const keeps = !look.empty && !style.plain
+  const root = document.documentElement
+  root.lang = languageOf(/[^.]*$/.exec(name)![0].toLowerCase())
+  document.getElementById('look')!.textContent = keeps ? String(look) : made
+  document.querySelector<HTMLLinkElement>('#muni')!.disabled = keeps
+  root.classList.toggle('look', keeps)
+  root.classList.toggle('book', isBook && !made && !keeps)
+  clean(page.body, target, keeps)
+  scale = 1
   setStyle(style)
   step('placing')
+  // Nothing to count until the new text is there.
+  texts = []
   book().replaceChildren(...page.body.childNodes)
   // A cover fills its page.
   const first = book().querySelector('section.chapter img')
@@ -384,6 +438,10 @@ export async function open(
   await Promise.all([...book().querySelectorAll('img')].map(arrived))
   step('fonts')
   await loaded(style.serif)
+  if (keeps) {
+    scale = smaller(style.size)
+    setStyle(style)
+  }
   step('fitting')
   fit()
   step('contents')
@@ -423,13 +481,26 @@ export async function open(
   step('cover')
   const cover = beginning()
   step('done')
-  return { toc: toc.map(({ title, level }) => ({ title, level })), cover }
+  shown = { name, url, plain: look.empty ? undefined : !keeps }
+  return { toc: toc.map(({ title, level }) => ({ title, level })), cover, look: !look.empty }
 }
 
-export async function restyle(style: Style): Promise<void> {
-  setStyle(style)
-  await loaded(style.serif)
-  again()
+let styling: Promise<unknown> = Promise.resolve()
+
+/** One after the other: another look opens the book again. */
+export function restyle(style: Style): Promise<void> {
+  const next = styling.then(async () => {
+    const { name, url, plain } = shown!
+    if (plain !== undefined && plain !== Boolean(style.plain)) {
+      await open(name, url, style, place)
+      return
+    }
+    setStyle(style)
+    await loaded(style.serif)
+    again()
+  })
+  styling = next.catch(() => {})
+  return next
 }
 
 function inChapter(chapter: number, fragment: string): Element | null {

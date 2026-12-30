@@ -5,6 +5,8 @@
   --muted: #5c5c5c;
   --line: #d8d8d8;
   --size: 18px;
+  /* A pixel of a book, which takes letters to be 16 high. */
+  --unit: calc(var(--size) / 16);
   /* Clear of the controls, which are as high as this. */
   --top: calc(env(safe-area-inset-top, 0px) + 56px);
   --bottom: calc(env(safe-area-inset-bottom, 0px) + 60px);
@@ -17,12 +19,8 @@
   column-gap: 0;
   column-fill: auto;
   color: var(--ink);
-  font:
-    var(--size) / 1.75 -apple-system,
-    'Apple SD Gothic Neo',
-    'Segoe UI',
-    'Malgun Gothic',
-    sans-serif;
+  --font: -apple-system, 'Apple SD Gothic Neo', 'Segoe UI', 'Malgun Gothic', sans-serif;
+  font: var(--size) / 1.75 var(--font);
   -webkit-text-size-adjust: none;
 }
 /* An iPad: a tenth on each side, and lines that do not get too long when it is held sideways. */
@@ -50,7 +48,7 @@
   --line: #333333;
 }
 :root.serif {
-  font-family: 'Noto Serif KR Variable', 'AppleMyungjo', serif;
+  --font: 'Noto Serif KR Variable', 'AppleMyungjo', serif;
 }
 ::-webkit-scrollbar {
   display: none;
@@ -75,96 +73,13 @@ h3,
 h4,
 h5,
 h6 {
-  margin: 1.6em 0 0.6em;
-  font-weight: 600;
   line-height: 1.4;
   break-after: avoid;
   break-inside: avoid;
 }
-#book > :first-child,
-section.chapter > :first-child {
-  margin-top: 0;
-}
-h1 {
-  font-size: 1.55em;
-}
-h2 {
-  font-size: 1.3em;
-}
-h3 {
-  font-size: 1.12em;
-}
-h4,
-h5,
-h6 {
-  font-size: 1em;
-}
-p {
-  margin: 0 0 0.9em;
-}
-/* An e-book without a look of its own is set like a printed book. */
-:root.book body {
-  line-height: 1.85;
-  word-break: normal;
-}
-:root.book p {
-  margin: 0;
-  /* Only in a language that the book names, and never in Korean. */
-  -webkit-hyphens: auto;
-  hyphens: auto;
-  text-align: justify;
-  text-indent: 1em;
-}
-:root.book :is(h1, h2, h3, h4, h5, h6, hr, blockquote, ul, ol, table, pre) + p,
-:root.book :is(li, td, th, blockquote) p,
-:root.book p:first-child {
-  text-indent: 0;
-}
-:root.book p:has(> img:only-child) {
-  text-indent: 0;
-}
-:root.book p + :is(ul, ol, blockquote, table, pre) {
-  margin-top: 0.9em;
-}
-:root.book h1,
-:root.book section.chapter > h2:first-child {
-  margin: 1em 0 2em;
-  font-size: 1.4em;
-  text-align: center;
-}
 p.line {
   margin: 0;
   white-space: pre-wrap;
-}
-ul,
-ol {
-  margin: 0 0 0.9em;
-  padding-left: 1.4em;
-}
-.contains-task-list {
-  padding-left: 0;
-  list-style: none;
-}
-/* A box of our own: that of iOS is blue. */
-input[type='checkbox'] {
-  box-sizing: border-box;
-  width: 0.95em;
-  height: 0.95em;
-  margin: 0 0.35em 0 0;
-  border: 1.4px solid var(--ink);
-  border-radius: 0;
-  appearance: none;
-  vertical-align: -0.1em;
-  opacity: 1;
-}
-input[type='checkbox']:checked {
-  background: linear-gradient(var(--ink), var(--ink)) center / 0.45em 0.45em no-repeat;
-}
-blockquote {
-  margin: 0 0 0.9em;
-  padding-left: 1em;
-  border-left: 2px solid var(--line);
-  color: var(--muted);
 }
 a {
   color: inherit;
@@ -176,12 +91,10 @@ a:not([href]) {
 }
 img,
 svg {
-  display: block;
   max-width: 100%;
   /* A little less than the page: WebKit adds an empty one after a picture of its exact height. */
   max-height: calc(100vh - var(--top) - var(--bottom) - 4px);
   height: auto;
-  margin: 0 auto;
   object-fit: contain;
   break-inside: avoid;
 }
@@ -195,46 +108,58 @@ img.cover {
 code,
 pre {
   font-family: ui-monospace, Menlo, Consolas, monospace;
-  font-size: 0.82em;
 }
 /* A page cannot scroll sideways, so long lines fold. */
 pre {
-  margin: 0 0 1em;
-  padding: 0.8em 1em;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  line-height: 1.55;
   white-space: pre-wrap;
   word-break: normal;
 }
-pre code {
-  font-size: 1em;
-}
 table {
-  width: 100%;
-  margin: 0 0 1em;
-  border-collapse: collapse;
   /* Words stay whole; the script makes the letters of a wide table smaller. */
   overflow-wrap: break-word;
-  font-size: 0.82em;
-  line-height: 1.5;
-}
-th,
-td {
-  padding: 6px 8px;
-  border: 1px solid var(--line);
-  text-align: left;
-  vertical-align: top;
 }
 tr {
   break-inside: avoid;
 }
-hr {
-  margin: 1.6em 0;
-  border: 0;
-  border-top: 1px solid var(--line);
-}
 math[display='block'] {
-  margin: 1em 0;
   break-inside: avoid;
+}
+/* An e-book in its own look (look.ts). A chapter stands for the body of its file: what a book says
+   of that must not move the pages. */
+:root.look #book > .chapter {
+  display: block !important;
+  position: relative !important;
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  max-height: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: none !important;
+  color: inherit !important;
+  writing-mode: horizontal-tb !important;
+}
+/* Browsers make it smaller in a section, which the file of the chapter does not have. */
+:where(:root.look) h1 {
+  margin: 0.67em 0;
+  font-size: 2em;
+}
+/* WebKit cuts a row in two at the end of a page. A table longer than a page still goes on. */
+:where(:root.look) table {
+  break-inside: avoid;
+}
+/* Sizes and fonts in a drawing are its own: its letters have to stay in their boxes. */
+:root.look :is(svg, math) {
+  --font: initial;
+}
+:root.look svg {
+  --unit: 1px;
+}
+/* Dark lines need a light ground. */
+:root.look[data-theme='dark'] svg.drawing {
+  background: #ffffff;
+  color: #171717;
 }

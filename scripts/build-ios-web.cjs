@@ -44,7 +44,7 @@ async function buildIosWeb(out = here('ios/build/web')) {
     metafile: true,
     plugins: [plugin]
   })
-  for (const file of ['reader.html', 'reader.css'])
+  for (const file of ['reader.html', 'reader.css', 'muni.css'])
     cpSync(here(`ios/web/${file}`), path.join(out, file))
   const font = here('node_modules/@fontsource-variable/noto-serif-kr')
   cpSync(path.join(font, 'index.css'), path.join(out, 'fonts/index.css'))

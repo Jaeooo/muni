@@ -152,6 +152,7 @@ struct BookPage: UIViewRepresentable {
                     reader.contents = (opened["toc"] as? [[String: Any]] ?? []).enumerated().map {
                         .init(id: $0, title: $1["title"] as? String ?? "", level: $1["level"] as? Int ?? 1)
                     }
+                    reader.hasLook = opened["look"] as? Bool ?? false
                     shown = style
                     restyle(self.style)
                 case .failure:

@@ -292,17 +292,87 @@ async function main() {
   await open('짧은 메모.txt')
   assert.ok(place.pages > 1)
 
-  // A book keeps its own look only if it was made for this page.
-  const color = `getComputedStyle(document.querySelector('h1')).color`
-  for (const [mark, expected] of [
-    ['/* muni-book */', 'rgb(1, 2, 3)'],
-    ['', 'rgb(23, 23, 23)']
+  // A book made for this page has its look on top of Muni's; any other has its own, or Muni's.
+  const css = (selector, name) =>
+    run(`getComputedStyle(document.querySelector('${selector}')).getPropertyValue('${name}')`)
+  for (const [mark, plain, color, cell] of [
+    ['/* muni-book */', false, 'rgb(1, 2, 3)', '16.74px'],
+    ['/* muni-book */', true, 'rgb(1, 2, 3)', '16.74px'],
+    ['', false, 'rgb(1, 2, 3)', '36px'],
+    ['', true, 'rgb(23, 23, 23)', '25.2px']
   ]) {
     writeFileSync(join(samples, 'look.epub'), await epub(1, 1, `${mark}h1 { color: rgb(1, 2, 3) }`))
-    await open('look.epub')
-    assert.equal(await run(color), expected)
-    assert.equal((await setting('p'))[0], mark ? 'start' : 'justify')
+    await open('look.epub', { ...STYLE, plain })
+    assert.equal(await css('h1', 'color'), color)
+    assert.equal((await setting('p'))[0], plain && !mark ? 'justify' : 'start')
+    if (!mark) assert.equal(await css('h1', 'font-size'), cell)
   }
+
+  // The looks of two chapters, each for itself, with the reader's font, sizes and ground.
+  const [one, two] = ['#muni-chapter-1', '#muni-chapter-2']
+  const serif = { ...STYLE, serif: true }
+  await open('서식 있는 책.epub', serif)
+  assert.equal(await css(`${one} h1`, 'color'), 'rgb(0, 51, 102)')
+  assert.equal(await css(`${two} h1`, 'color'), 'rgb(150, 0, 0)')
+  assert.equal(await css(`${one} h1`, 'text-align'), 'start')
+  assert.equal(await css(`${two} p`, 'letter-spacing'), 'normal')
+  assert.equal(await css(`${one} .mark0`, 'font-weight'), '700')
+  assert.equal(await css(`${two} .mark0`, 'font-weight'), '400')
+  assert.match(await css(`${one} p`, 'font-family'), /^"?Noto Serif KR/)
+  assert.equal(await css(`${one} td`, 'border-bottom-style'), 'solid', 'the sheet in a sheet')
+  assert.equal(await css(`${one} td`, 'border-left-style'), 'none')
+  for (const [name, value] of [
+    ['margin-left', '0px'],
+    ['column-count', 'auto'],
+    ['background-color', 'rgba(0, 0, 0, 0)']
+  ])
+    assert.equal(await css(one, name), value)
+  assert.equal(await css(`${one} .box`, 'position'), 'static')
+  assert.equal(await css(`${one} .box`, 'background-image'), 'none')
+  assert.equal(await css(`${one} .wide`, 'overflow-y'), 'visible')
+  assert.equal(
+    await run(`document.querySelector('#look').textContent.includes('example.com')`),
+    false
+  )
+  assert.equal(await run(`document.querySelectorAll('#book style').length`), 0)
+  const text = async () => parseFloat(await css(`${one} .mark0`, 'font-size'))
+  assert.ok(Math.abs((await text()) - 18) < 0.3, 'most of the text has the size the reader chose')
+  assert.equal(await css(`${one} svg text`, 'font-size'), '9px')
+  assert.equal(await css(`${one} svg text`, 'font-family'), 'Arial')
+  const sideways = () =>
+    run(`[...document.querySelectorAll('.box,table,svg')].filter((e) => [...e.getClientRects()].some((b) =>
+      Math.floor((b.left + scrollX + 1) / innerWidth) !== Math.floor((b.right + scrollX - 1) / innerWidth))).length`)
+  for (const size of [14, 30, 18]) {
+    await run(`muni.restyle(${JSON.stringify({ ...serif, size })})`)
+    assert.ok(Math.abs((await text()) - size) < 0.3)
+    assert.equal(await css(`${one} svg text`, 'font-size'), '9px')
+    assert.equal(await sideways(), 0)
+    checked += await whole()
+  }
+  await run('muni.go(0)')
+  await shot('look-light')
+  // Dark: what was black on white is light on dark, and a drawing with dark lines has a light ground.
+  await run(`muni.restyle(${JSON.stringify({ ...serif, theme: 'dark' })})`)
+  const lightness = async (selector, name) =>
+    Number(/oklab\(([\d.]+)/.exec(await css(selector, name))?.[1])
+  assert.ok((await lightness(`${one} .mark1`, 'color')) > 0.85)
+  assert.ok((await lightness(`${one} .box`, 'background-color')) < 0.3)
+  assert.ok((await lightness(`${one} h1`, 'color')) > 0.6)
+  assert.equal(await css(`${one} svg.drawing`, 'background-color'), 'rgb(255, 255, 255)')
+  assert.equal(await css(`${one} .formula`, 'background-color'), 'rgba(0, 0, 0, 0)')
+  await shot('look-dark')
+  // Muni's look and back, at the same words, though letters are asked for at the same time.
+  await run('muni.go(1)')
+  const second = await now()
+  await run(`Promise.all([
+    muni.restyle(${JSON.stringify({ ...serif, plain: true })}),
+    muni.restyle(${JSON.stringify({ ...serif, plain: true, size: 24 })})
+  ]).then(() => 0)`)
+  assert.equal(await css(`${one} td`, 'border-left-style'), 'solid')
+  assert.equal(await css(`${one} .mark0`, 'font-size'), '24px')
+  assert.equal((await now()).page, (await starts())[1])
+  await run(`muni.restyle(${JSON.stringify(serif)})`)
+  assert.deepEqual(await now(), second)
 
   console.log(`${checked} lines, none cut`)
 

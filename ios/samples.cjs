@@ -16,7 +16,7 @@ const SENTENCES = [
 const paragraph = (n) =>
   Array.from({ length: 5 }, (_, i) => SENTENCES[(n * 3 + i) % SENTENCES.length]).join(' ')
 
-async function epub(chapters, paragraphs, css = '') {
+async function epub(chapters, paragraphs, css = '', more = {}) {
   const zip = new JSZip()
   const names = Array.from({ length: chapters }, (_, i) => `text/c${i + 1}.xhtml`)
   const xhtml = (body) =>
@@ -27,6 +27,8 @@ async function epub(chapters, paragraphs, css = '') {
     '<container><rootfiles><rootfile full-path="OEBPS/book.opf"/></rootfiles></container>'
   )
   zip.file('OEBPS/book.css', css)
+  // `files` go beside it, and `page` makes a chapter of its own.
+  for (const [name, text] of Object.entries(more.files ?? {})) zip.file(`OEBPS/${name}`, text)
   zip.file('OEBPS/images/cover.png', Buffer.from(PNG, 'base64'))
   zip.file(
     'OEBPS/text/cover.xhtml',
@@ -37,16 +39,17 @@ async function epub(chapters, paragraphs, css = '') {
   names.forEach((name, i) =>
     zip.file(
       `OEBPS/${name}`,
-      xhtml(
-        `<h1>${i + 1}장. 강가의 아침</h1>` +
-          Array.from(
-            { length: paragraphs },
-            (_, n) => `<p id="p${n}">${paragraph(i + n)}</p>`
-          ).join('') +
-          (i
-            ? ''
-            : '<p><a href="c2.xhtml#p3">다음 장으로</a><script>document.title = "ran"</script></p>')
-      )
+      more.page?.(i) ??
+        xhtml(
+          `<h1>${i + 1}장. 강가의 아침</h1>` +
+            Array.from(
+              { length: paragraphs },
+              (_, n) => `<p id="p${n}">${paragraph(i + n)}</p>`
+            ).join('') +
+            (i
+              ? ''
+              : '<p><a href="c2.xhtml#p3">다음 장으로</a><script>document.title = "ran"</script></p>')
+        )
     )
   )
   zip.file(
@@ -62,6 +65,37 @@ async function epub(chapters, paragraphs, css = '') {
   )
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
+
+/** An e-book like those that are sold: each chapter with a look of its own, in fixed sizes. */
+const styled = () =>
+  epub(2, 0, '', {
+    files: {
+      'one.css': `@import url("base.css"); @import "https://example.com/far.css";
+        @font-face { font-family: Own; src: url(own.woff) }
+        html, body { margin: 40px; height: 100vh; columns: 2; background: #fff; color: #000 }
+        body { font-size: 10pt; line-height: 22px }
+        body.novel > h1 { color: #003366; font: bold 20px Own, serif }
+        .chapter { letter-spacing: 1px }
+        p { margin: 0; text-indent: 2em; font-family: Own }
+        .box { background: #eeeeee; color: black; padding: 8px; width: 900px; position: fixed;
+          background-image: url(https://example.com/a.png) }
+        .wide { overflow: hidden; height: 30px }
+        svg text { font-size: 9px; font-family: Arial }`,
+      'base.css':
+        'td { border-bottom: 1px solid #cccccc; padding: 4px 8px 4px 0 } p::first-letter { font-weight: 700 }',
+      'two.css':
+        'h1 { color: rgb(150, 0, 0); text-align: right } p { text-indent: 0; font-size: small }'
+    },
+    page: (i) =>
+      `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title/><link href="../${i ? 'two' : 'one'}.css" type="text/css" rel="stylesheet"/><style>/*<![CDATA[*/ .mark${i} { font-weight: 700 } /*]]>*/</style></head><body class="novel">` +
+      `<h1>${i + 1}장. 꾸민 글</h1><p class="mark0">${paragraph(i)}</p><p class="mark1" style="color:#000;font-size:10pt">${paragraph(i + 1)}</p>` +
+      `<div class="box">${SENTENCES[0]}</div><div class="wide">${paragraph(2)}</div>` +
+      `<table><tr><td>1주차</td><td>${SENTENCES[1]}</td></tr><tr><td>인과관계</td><td>${paragraph(3)}</td></tr></table>` +
+      '<svg width="200" height="60" viewBox="0 0 200 60"><rect x="1" y="1" width="80" height="30" fill="none" stroke="#242424"/><text x="8" y="20">빨간색 광고</text></svg>' +
+      `<p>넓이는 <svg class="formula" width="1em" height="1em" viewBox="0 0 10 10"><path d="M0 0L10 10" stroke="currentColor"/></svg>이다.</p>` +
+      Array.from({ length: 12 }, (_, n) => `<p>${paragraph(n)}</p>`).join('') +
+      '</body></html>'
+  })
 
 const markdown = `# 읽기 좋은 문서
 
@@ -121,6 +155,7 @@ async function write(folder) {
     '짧은 메모.txt',
     Array.from({ length: 60 }, (_, n) => `${n + 1}. ${SENTENCES[n % 5]}`).join('\n')
   )
+  put('서식 있는 책.epub', await styled())
   put('알파.pdf', pdf(5))
   put('긴 책.epub', await epub(40, 120))
   put('깨진 책.epub', 'not a book')

@@ -79,6 +79,33 @@ final class ReadingTests: AppTests {
         wait(for: "3 / 5")
     }
 
+    func testABookHasItsOwnLookOrMunis() {
+        app.launch()
+        open("서식 있는 책")
+        wait(for: "1 / ")
+        keep("book look")
+        press("보기")
+        let plain = app.buttons["무늬 스타일로 보기"]
+        XCTAssertFalse(plain.isSelected)
+        plain.tap()
+        XCTAssertTrue(plain.isSelected)
+        keep("look setting")
+        app.buttons["어둡게"].tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        keep("book in the look of Muni")
+        press("보기")
+        plain.tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        sleep(2)
+        keep("book look dark")
+        app.buttons["닫기"].tap()
+        // Nothing to turn off.
+        open("강가의 아침")
+        wait(for: "1 / ")
+        press("보기")
+        XCTAssertFalse(plain.exists)
+    }
+
     func testABookMadeForMuniKeepsItsLook() {
         app.launch()
         open("꾸민 책")

@@ -180,6 +180,30 @@ struct Notice: View {
     }
 }
 
+/// Something that is on or off. The box is that of a task list in a book (ios/web/muni.css).
+struct CheckRow: View {
+    let label: LocalizedStringKey
+    let isOn: Bool
+    let theme: Theme
+    let toggle: () -> Void
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack {
+                Text(label).font(.subheadline)
+                Spacer(minLength: 16)
+                Rectangle().strokeBorder(theme.ink, lineWidth: 1.4)
+                    .overlay { if isOn { Rectangle().fill(theme.ink).frame(width: 9, height: 9) } }
+                    .frame(width: 19, height: 19)
+            }
+            .frame(height: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(Press.row)
+        .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
+    }
+}
+
 /// A line with a dot. The value is set when the dot is let go; `held` is where it is until then.
 struct ThinSlider: View {
     let label: LocalizedStringKey
