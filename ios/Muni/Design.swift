@@ -68,9 +68,12 @@ extension Font {
     }
 }
 
+/// An iPad, and not a phone held sideways.
+func isLarge(_ screen: CGSize) -> Bool { screen.width >= 700 && screen.height >= 700 }
+
 /// The space beside the text on a screen of this size: `--side` of ios/web/reader.css.
 func readingMargin(_ screen: CGSize) -> Double {
-    guard screen.width >= 700, screen.height >= 700 else { return 28 }
+    guard isLarge(screen) else { return 28 }
     return max(screen.width / 10, (screen.width - 880) / 2)
 }
 
@@ -208,7 +211,7 @@ struct Panel<Heading: View, Content: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Rectangle().fill(theme.line).frame(height: 1)
+            Rectangle().fill(theme.line).frame(height: 1).ignoresSafeArea(edges: .horizontal)
             VStack(spacing: 0) {
                 heading
                     .frame(maxWidth: .infinity, alignment: .leading)

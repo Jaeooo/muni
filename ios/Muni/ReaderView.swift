@@ -61,6 +61,7 @@ struct ReaderView: View {
     private struct Room: Equatable {
         var side = 28.0
         var height = 700.0
+        var isLarge = false
 
         init() {}
         init(_ view: GeometryProxy) {
@@ -70,6 +71,7 @@ struct ReaderView: View {
                 height: size.height + edges.top + edges.bottom)
             side = max(readingMargin(screen) - max(edges.leading, edges.trailing), 0)
             height = size.height
+            isLarge = Muni.isLarge(screen)
         }
     }
 
@@ -145,6 +147,7 @@ struct ReaderView: View {
             }
         }
         .padding(.horizontal, 14)
+        .padding(.top, room.isLarge ? 20 : 0)
         .background(theme.ground)
     }
 
@@ -210,8 +213,8 @@ struct ReaderView: View {
                 }
                 .scrollIndicators(.hidden)
                 .scrollBounceBehavior(.basedOnSize)
-                // As high as the list, up to most of the screen.
-                .frame(height: min(Double(reader.contents.count) * 46, room.height * 0.72))
+                // As high as the list, up to most of the screen; the page above it closes the panel.
+                .frame(height: min(Double(reader.contents.count) * 46, room.height * 0.72, room.height - 170))
                 .onAppear { if let current { list.scrollTo(current, anchor: .center) } }
             }
         }
@@ -290,7 +293,7 @@ struct ReaderView: View {
             VStack(spacing: 8) {
                 sample()
                     .frame(maxWidth: .infinity).frame(height: 64)
-                    .background(ground)
+                    .background(ground, ignoresSafeAreaEdges: [])
                     .overlay {
                         Rectangle().strokeBorder(
                             isChosen ? theme.ink : theme.line, lineWidth: isChosen ? 1.5 : 1)

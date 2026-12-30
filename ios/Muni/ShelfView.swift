@@ -15,10 +15,10 @@ struct ShelfView: View {
 
     var body: some View {
         GeometryReader { room in
-            let isWide = room.size.width >= 600
-            let side = isWide ? 56.0 : 24
+            let isLarge = Muni.isLarge(room.size)
+            let side = isLarge ? 56.0 : 24
             VStack(spacing: 0) {
-                heading(isWide: isWide).padding(.horizontal, side)
+                heading(isLarge: isLarge).padding(.horizontal, side)
                 if shelf.books.isEmpty {
                     Button { choosing = true } label: {
                         Notice(text: String(localized: "서재가 비어 있어요"), theme: theme)
@@ -28,7 +28,8 @@ struct ShelfView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
-                        covers(isWide: isWide).padding(.horizontal, side).padding(.bottom, 24)
+                        covers(isLarge: isLarge, inRow: room.size.width >= 600 ? 5 : 3)
+                            .padding(.horizontal, side).padding(.bottom, 24)
                     }
                 }
             }
@@ -69,11 +70,11 @@ struct ShelfView: View {
 
     private var theme: Theme { scheme == .dark ? .dark : .light }
 
-    private func heading(isWide: Bool) -> some View {
+    private func heading(isLarge: Bool) -> some View {
         HStack {
-            HStack(spacing: isWide ? 14 : 10) {
-                Text("서재").font(.serif(isWide ? 44 : 34, bold: true))
-                Text(verbatim: "\(shelf.books.count)").font(.serif(isWide ? 44 : 34))
+            HStack(spacing: isLarge ? 14 : 10) {
+                Text("서재").font(.serif(isLarge ? 44 : 34, bold: true))
+                Text(verbatim: "\(shelf.books.count)").font(.serif(isLarge ? 44 : 34))
                     .foregroundStyle(theme.muted.opacity(0.75))
             }
             .lineLimit(1)
@@ -83,19 +84,19 @@ struct ShelfView: View {
             // Its line ends where the covers do.
             IconButton(icon: .plus, label: "파일 가져오기") { choosing = true }.padding(.trailing, -10)
         }
-        .padding(.top, 8).padding(.bottom, isWide ? 24 : 14)
+        .padding(.top, 8).padding(.bottom, isLarge ? 24 : 14)
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
     }
 
-    private func covers(isWide: Bool) -> some View {
-        let gap = isWide ? 28.0 : 18
+    private func covers(isLarge: Bool, inRow: Int) -> some View {
+        let gap = isLarge ? 28.0 : 18
         return LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: isWide ? 5 : 3),
+            columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: inRow),
             spacing: gap
         ) {
             ForEach(shelf.books) { book in
                 Button { reading = book } label: {
-                    BookCover(book: book, shelf: shelf, theme: theme, isWide: isWide)
+                    BookCover(book: book, shelf: shelf, theme: theme, isLarge: isLarge)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(book.title)
@@ -123,7 +124,7 @@ private struct BookCover: View {
     let book: Book
     let shelf: Shelf
     let theme: Theme
-    let isWide: Bool
+    let isLarge: Bool
     @State private var picture: UIImage?
 
     private var cover: [String: String]? { shelf.covers[book.id] }
@@ -136,13 +137,13 @@ private struct BookCover: View {
                     Image(uiImage: picture).resizable().scaledToFill()
                 } else {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(book.title).font(.serif(isWide ? 20 : 15, bold: true))
+                        Text(book.title).font(.serif(isLarge ? 20 : 15, bold: true))
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
-                        Text(verbatim: book.kindName).font(isWide ? .caption : .caption2)
+                        Text(verbatim: book.kindName).font(isLarge ? .caption : .caption2)
                             .foregroundStyle(theme.muted)
                     }
-                    .padding(isWide ? 16 : 11)
+                    .padding(isLarge ? 16 : 11)
                 }
             }
             .clipped()

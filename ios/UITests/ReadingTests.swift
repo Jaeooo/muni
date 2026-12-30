@@ -20,15 +20,17 @@ final class ReadingTests: AppTests {
 
         press("목차")
         keep("contents")
+        // Right after the cover, with no empty page between.
+        XCTAssertEqual(app.buttons["1장. 강가의 아침"].value as? String, "2")
         app.buttons["3장. 강가의 아침"].tap()
         XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '2 / '")))
         let place = page.label
 
         press("보기")
-        app.buttons["명조"].tap()
+        app.buttons["고딕"].tap()
         app.buttons["종이"].tap()
         keep("style")
-        app.buttons["고딕"].tap()
+        app.buttons["명조"].tap()
         // Beside the sheet, which closes it.
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         app.buttons["닫기"].tap()

@@ -156,7 +156,8 @@ img,
 svg {
   display: block;
   max-width: 100%;
-  max-height: calc(100vh - var(--top) - var(--bottom));
+  /* A little less than the page: WebKit adds an empty one after a picture of its exact height. */
+  max-height: calc(100vh - var(--top) - var(--bottom) - 4px);
   height: auto;
   margin: 0 auto;
   object-fit: contain;
@@ -164,7 +165,7 @@ svg {
 }
 img.cover {
   width: 100%;
-  height: calc(100vh - var(--top) - var(--bottom));
+  height: calc(100vh - var(--top) - var(--bottom) - 4px);
 }
 .no-picture {
   color: var(--muted);
