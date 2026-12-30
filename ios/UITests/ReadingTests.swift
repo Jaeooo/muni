@@ -88,8 +88,8 @@ final class ReadingTests: AppTests {
         keep("book look")
         press("목차")
         // Right after the cover, with no empty page between.
-        XCTAssertEqual(app.buttons["1장. 꾸민 글"].value as? String, "2")
-        app.buttons["1장. 꾸민 글"].tap()
+        XCTAssertEqual(app.buttons["1장. 강가의 아침"].value as? String, "2")
+        app.buttons["1장. 강가의 아침"].tap()
         press("보기")
         let plain = app.switches["무늬 스타일로 보기"]
         XCTAssertTrue(plain.waitForExistence(timeout: 10))
