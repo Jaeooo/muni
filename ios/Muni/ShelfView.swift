@@ -73,8 +73,8 @@ struct ShelfView: View {
     private func heading(isLarge: Bool) -> some View {
         HStack {
             HStack(spacing: isLarge ? 14 : 10) {
-                Text("서재").font(.serif(isLarge ? 44 : 34, bold: true))
-                Text(verbatim: "\(shelf.books.count)").font(.serif(isLarge ? 44 : 34))
+                Text("서재").font(.serif(isLarge ? 38 : 30, bold: true))
+                Text(verbatim: "\(shelf.books.count)").font(.serif(isLarge ? 38 : 30))
                     .foregroundStyle(theme.muted.opacity(0.75))
             }
             .lineLimit(1)

@@ -4,6 +4,7 @@ on:
   push:
     branches: [ios]
     paths:
+      - ios/Muni/**
       - ios/store/books/**
       - ios/UITests/ShotsTests.swift
       - .github/workflows/ios-shots.yml
