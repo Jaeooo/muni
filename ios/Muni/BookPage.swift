@@ -88,7 +88,7 @@ struct BookPage: UIViewRepresentable {
             call("muni.go(entry); return true", ["entry": entry])
         }
 
-        func turn(_ by: Int) { move(to: reader.page + by, animated: true) }
+        func turn(_ by: Int) { move(to: reader.page + by, animated: !UIAccessibility.isReduceMotionEnabled) }
 
         func move(to page: Int, animated: Bool) {
             guard let scroll = view?.scrollView, scroll.bounds.width > 0 else { return }

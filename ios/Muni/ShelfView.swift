@@ -23,13 +23,15 @@ struct ShelfView: View {
                     Button { choosing = true } label: {
                         Notice(text: String(localized: "서재가 비어 있어요"), theme: theme)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(Press.row)
                     .accessibilityHint("파일 가져오기")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
                     ScrollView {
                         covers(isLarge: isLarge, inRow: room.size.width >= 600 ? 5 : 3)
                             .padding(.horizontal, side).padding(.bottom, 24)
+                            // Only a book more or less. A new order comes about behind an open book.
+                            .animation(Motion.move, value: shelf.books.count)
                     }
                 }
             }
@@ -98,7 +100,7 @@ struct ShelfView: View {
                 Button { reading = book } label: {
                     BookCover(book: book, shelf: shelf, theme: theme, isLarge: isLarge)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(Press.tile)
                 .accessibilityLabel(book.title)
                 .contextMenu {
                     ShareLink(item: book.url)

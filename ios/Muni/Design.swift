@@ -96,6 +96,35 @@ enum Icon: Shape {
     }
 }
 
+/// The movements of the app, so that alike things take alike time.
+enum Motion {
+    /// The controls come and go.
+    static let fade = Animation.easeOut(duration: 0.15)
+    /// A panel, or the covers making room. It does not overshoot: a panel would leave the edge.
+    static let move = Animation.spring(duration: 0.32, bounce: 0)
+}
+
+/// How everything that can be tapped answers a finger: at once when it comes down, with a spring
+/// when it is lifted.
+struct Press: ButtonStyle {
+    var scale = 1.0
+    var opacity = 1.0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    static let icon = Press(scale: 0.84, opacity: 0.5)
+    static let tile = Press(scale: 0.95)
+    static let row = Press(opacity: 0.4)
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .scaleEffect(pressed && !reduceMotion ? scale : 1)
+            // Without the movement something else has to show the touch.
+            .opacity(pressed ? (reduceMotion ? min(opacity, 0.6) : opacity) : 1)
+            .animation(pressed ? .easeOut(duration: 0.08) : .spring(duration: 0.35, bounce: 0.4), value: pressed)
+    }
+}
+
 struct IconButton: View {
     let icon: Icon
     let label: LocalizedStringKey
@@ -106,7 +135,7 @@ struct IconButton: View {
             icon.stroke(lineWidth: 1.4).frame(width: 24, height: 24)
                 .frame(width: 44, height: 44).contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Press.icon)
         .accessibilityLabel(label)
     }
 }
@@ -170,7 +199,10 @@ struct ThinSlider: View {
             ZStack(alignment: .leading) {
                 Rectangle().fill(theme.line).frame(height: 1)
                 Rectangle().fill(theme.ink).frame(width: width * share, height: 1)
-                Circle().fill(theme.ink).frame(width: 11, height: 11).offset(x: width * share - 5.5)
+                Circle().fill(theme.ink).frame(width: 11, height: 11)
+                    .scaleEffect(touched ? 1.6 : 1)
+                    .animation(.spring(duration: 0.3, bounce: 0.3), value: touched)
+                    .offset(x: width * share - 5.5)
             }
             .frame(width: width, height: room.size.height)
             .contentShape(.rect)
@@ -207,7 +239,7 @@ struct Panel<Heading: View, Content: View>: View {
     /// The part that pulls the panel down. What scrolls must not be in it.
     @ViewBuilder let heading: Heading
     @ViewBuilder let content: Content
-    @GestureState private var pulled = 0.0
+    @GestureState(resetTransaction: Transaction(animation: Motion.move)) private var pulled = 0.0
 
     var body: some View {
         VStack(spacing: 0) {

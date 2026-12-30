@@ -52,7 +52,7 @@ final class Reader {
 
     func show(_ controls: Bool) {
         guard controls != self.controls else { return }
-        withAnimation(.easeOut(duration: 0.15)) { self.controls = controls }
+        withAnimation(Motion.fade) { self.controls = controls }
     }
 }
 
@@ -89,6 +89,7 @@ struct ReaderView: View {
     @AppStorage("serif") private var serif = true
     @AppStorage("theme") private var chosen: Theme?
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var theme: Theme { chosen ?? (phone == .dark ? .dark : .light) }
 
@@ -128,6 +129,10 @@ struct ReaderView: View {
         // The rows and the bars have the same height with any letters.
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .preferredColorScheme(theme.scheme)
+        .sensoryFeedback(.selection, trigger: chosen)
+        .sensoryFeedback(.selection, trigger: serif)
+        // One for each step of the size, none when the dot is let go.
+        .sensoryFeedback(.selection, trigger: heldSize) { _, size in size != nil }
         .onAppear { shelf.opened(book) }
     }
 
@@ -142,7 +147,7 @@ struct ReaderView: View {
                 Button { show(.display) } label: {
                     Text("가").font(.serif(19)).frame(width: 44, height: 44).contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(Press.icon)
                 .accessibilityLabel("보기")
             }
         }
@@ -182,18 +187,19 @@ struct ReaderView: View {
     }
 
     private func show(_ panel: Shown?) {
-        withAnimation(.easeOut(duration: 0.2)) { self.panel = panel }
+        withAnimation(Motion.move) { self.panel = panel }
     }
 
     private var panels: some View {
-        ZStack(alignment: .bottom) {
+        let transition: AnyTransition = reduceMotion ? .opacity : .move(edge: .bottom)
+        return ZStack(alignment: .bottom) {
             if panel != nil {
                 Color.clear.contentShape(.rect).ignoresSafeArea()
                     .onTapGesture { show(nil) }
                     .accessibilityHidden(true)
             }
-            if panel == .contents { contents.transition(.move(edge: .bottom)) }
-            if panel == .display { display.transition(.move(edge: .bottom)) }
+            if panel == .contents { contents.transition(transition) }
+            if panel == .display { display.transition(transition) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
     }
@@ -237,7 +243,7 @@ struct ReaderView: View {
             .frame(height: 46)
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Press.row)
         .accessibilityLabel(entry.title)
         .accessibilityValue(page)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
@@ -303,7 +309,7 @@ struct ReaderView: View {
             }
             .contentShape(.rect)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(Press.tile)
         .accessibilityLabel(label)
         .accessibilityAddTraits(isChosen ? .isSelected : [])
     }
