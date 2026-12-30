@@ -58,7 +58,7 @@ async function epub(chapters, paragraphs, css = '') {
   const files = ['text/cover.xhtml', ...names]
   zip.file(
     'OEBPS/book.opf',
-    `<package><manifest><item id="nav" href="nav.xhtml" properties="nav"/>${files.map((name, i) => `<item id="c${i}" href="${name}"/>`).join('')}</manifest><spine>${files.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`
+    `<package><metadata><dc:language>ko</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav"/>${files.map((name, i) => `<item id="c${i}" href="${name}"/>`).join('')}</manifest><spine>${files.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`
   )
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
@@ -66,6 +66,9 @@ async function epub(chapters, paragraphs, css = '') {
 const markdown = `# 읽기 좋은 문서
 
 ${paragraph(1)}
+
+- [x] 1장 읽기
+- [ ] 2장 읽기
 
 ## 표와 코드
 

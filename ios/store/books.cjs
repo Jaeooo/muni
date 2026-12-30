@@ -377,7 +377,7 @@ const paperPage = (sections) =>
      svg{display:block;width:100%;margin:8mm 0}div{margin:7mm 0;padding:5mm;border-radius:3mm;background:#f3f3f5;text-align:center;font:italic 17pt 'Times New Roman',serif}`
   )
 
-async function epub(chapters, cover) {
+async function epub(chapters, cover, language) {
   const zip = new JSZip()
   const xhtml = (body) =>
     `<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title>x</title></head><body>${body}</body></html>`
@@ -403,7 +403,7 @@ async function epub(chapters, cover) {
   const files = ['cover', ...chapters.map((_, i) => `c${i}`)]
   zip.file(
     'OEBPS/book.opf',
-    `<package><manifest><item id="nav" href="nav.xhtml" properties="nav"/>${files.map((name) => `<item id="${name}" href="${name}.xhtml"/>`).join('')}</manifest><spine>${files.map((name) => `<itemref idref="${name}"/>`).join('')}</spine></package>`
+    `<package><metadata><dc:language>${language}</dc:language></metadata><manifest><item id="nav" href="nav.xhtml" properties="nav"/>${files.map((name) => `<item id="${name}" href="${name}.xhtml"/>`).join('')}</manifest><spine>${files.map((name) => `<itemref idref="${name}"/>`).join('')}</spine></package>`
   )
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' })
 }
@@ -432,7 +432,8 @@ app
           `${title}.epub`,
           await epub(
             first ? [[title, [first]]] : chapters.map((name, i) => [name, i ? [] : text]),
-            picture
+            picture,
+            language
           )
         )
       }

@@ -117,6 +117,15 @@ function ownLook(page: Document, folder: string): string {
   return css.startsWith(OWN_LOOK) ? css : ''
 }
 
+/** The language that a book says it is in, by which its words are divided at the end of a line. */
+function languageOf(kind: string): string {
+  const data = kind === 'epub' && [...written].find(([path]) => path.endsWith('.opf'))?.[1]
+  if (!data) return ''
+  const [, language = ''] =
+    /<dc:language[^>]*>\s*([\w-]+)/.exec(new TextDecoder().decode(data)) ?? []
+  return language
+}
+
 const parse = (html: string): Document => new DOMParser().parseFromString(html, 'text/html')
 
 /** The book as a page, and its own table of contents if it has one. */
@@ -356,6 +365,7 @@ export async function open(
   step('reading')
   const [page, outline, target] = await read(name, data)
   const look = ownLook(page, target)
+  document.documentElement.lang = languageOf(/[^.]*$/.exec(name)![0].toLowerCase())
   document.getElementById('look')!.textContent = look
   document.documentElement.classList.toggle('book', /\.epub$/i.test(name) && !look)
   clean(page.body, target)

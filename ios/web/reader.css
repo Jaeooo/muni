@@ -109,6 +109,9 @@ p {
 }
 :root.book p {
   margin: 0;
+  /* Only in a language that the book names, and never in Korean. */
+  -webkit-hyphens: auto;
+  hyphens: auto;
   text-align: justify;
   text-indent: 1em;
 }
@@ -137,6 +140,25 @@ ul,
 ol {
   margin: 0 0 0.9em;
   padding-left: 1.4em;
+}
+.contains-task-list {
+  padding-left: 0;
+  list-style: none;
+}
+/* A box of our own: that of iOS is blue. */
+input[type='checkbox'] {
+  box-sizing: border-box;
+  width: 0.95em;
+  height: 0.95em;
+  margin: 0 0.35em 0 0;
+  border: 1.4px solid var(--ink);
+  border-radius: 0;
+  appearance: none;
+  vertical-align: -0.1em;
+  opacity: 1;
+}
+input[type='checkbox']:checked {
+  background: linear-gradient(var(--ink), var(--ink)) center / 0.45em 0.45em no-repeat;
 }
 blockquote {
   margin: 0 0 0.9em;

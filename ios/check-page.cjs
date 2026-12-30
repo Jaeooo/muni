@@ -109,6 +109,7 @@ async function main() {
   assert.deepEqual(await setting('#muni-chapter-2 #p3'), ['justify', '18px'])
   assert.equal((await setting('#muni-chapter-2 #p0'))[1], '0px')
   assert.equal((await setting('h1'))[0], 'center')
+  assert.equal(await run('document.documentElement.lang'), 'ko')
   const chapters = await starts()
   assert.deepEqual([chapters.length, chapters[0], chapters[2]], [6, 1, third.page])
 
@@ -242,6 +243,11 @@ async function main() {
     ['읽기 좋은 문서', '표와 코드', '수식', '긴 표', '긴 글']
   )
   assert.equal((await setting('p'))[0], 'start')
+  assert.equal(await run('document.documentElement.lang'), '')
+  assert.equal(
+    await run(`getComputedStyle(document.querySelector('.contains-task-list')).listStyleType`),
+    'none'
+  )
   await shot('markdown-dark')
   checked += await whole()
   assert.deepEqual(cover, {})

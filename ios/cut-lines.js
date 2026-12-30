@@ -12,8 +12,9 @@ while (texts.nextNode()) {
 }
 const lines = boxes.filter((b) => b.width && b.height < innerHeight / 2)
 const pageOf = (x) => Math.floor((x + scrollX) / innerWidth)
-// The box of a letter may be a little higher than its line, a small one in a formula by a pixel.
-const spare = (b) => Math.max(2, b.height / 10)
+// The box of a letter may be a little higher than its line, and an exponent in the first line of a
+// page reaches a few pixels into the margin, where nothing cuts it.
+const spare = (b) => Math.max(4, b.height / 10)
 const cut = lines.filter(
   (b) =>
     b.top < parseFloat(paddingTop) - spare(b) ||
