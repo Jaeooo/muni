@@ -22,7 +22,7 @@ function drawBook() {
     'M506 330C425.5 262 298.3 240 186 258Q150 264 150 300V700Q150 736 188.1 731C308.9 716 419.1 740 506 800Z' +
       'M518 330C598.5 262 725.7 240 838 258Q874 264 874 300V700Q874 736 835.9 731C715.1 716 604.9 740 518 800Z'
   )
-  paper.fillStyle = fall(0, size, ['#333333', '#121212'])
+  paper.fillStyle = fall(0, size, ['#1c1c1c', '#0a0a0a'])
   paper.fillRect(0, 0, size, size)
   // Its shadow: a wide one below and a close one.
   paper.fillStyle = '#00000080'
