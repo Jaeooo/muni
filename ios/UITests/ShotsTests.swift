@@ -32,7 +32,7 @@ final class ShotsTests: AppTests {
 
     private func take(_ language: String, _ words: Words) {
         app.launchArguments = [
-            "-AppleLanguages", "(\(language))", "-serif", "YES",
+            "-AppleLanguages", "(\(language))",
             "-samples", folder.appending(path: "store/books/\(language)").path,
         ]
         // Not from Safari, whose name would stay in the corner.
