@@ -79,21 +79,28 @@ final class ReadingTests: AppTests {
         wait(for: "3 / 5")
     }
 
-    func testABookHasItsOwnLookOrMunis() {
+    func testTheLookOfABookCanBeTurnedOff() {
         app.launch()
         open("서식 있는 책")
         wait(for: "1 / ")
+        tap(0.9)
+        wait(for: "2 / ")
         keep("book look")
         press("보기")
-        let plain = app.buttons["무늬 스타일로 보기"]
-        XCTAssertFalse(plain.isSelected)
+        let plain = app.switches["무늬 스타일로 보기"]
+        XCTAssertTrue(plain.waitForExistence(timeout: 10))
+        XCTAssertEqual(plain.value as? String, "0")
         plain.tap()
-        XCTAssertTrue(plain.isSelected)
+        XCTAssertEqual(plain.value as? String, "1")
+        sleep(2)
         keep("look setting")
         app.buttons["어둡게"].tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        sleep(1)
         keep("book in the look of Muni")
-        press("보기")
+        // The controls are still there after a panel.
+        app.buttons["보기"].tap()
+        XCTAssertTrue(plain.waitForExistence(timeout: 10))
         plain.tap()
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
         sleep(2)
@@ -103,6 +110,7 @@ final class ReadingTests: AppTests {
         open("강가의 아침")
         wait(for: "1 / ")
         press("보기")
+        XCTAssertTrue(app.buttons["어둡게"].waitForExistence(timeout: 10))
         XCTAssertFalse(plain.exists)
     }
 

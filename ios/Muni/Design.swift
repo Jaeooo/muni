@@ -200,7 +200,9 @@ struct CheckRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(Press.row)
-        .accessibilityAddTraits(isOn ? [.isToggle, .isSelected] : .isToggle)
+        .accessibilityRepresentation {
+            Toggle(label, isOn: .init(get: { isOn }, set: { _ in toggle() }))
+        }
     }
 }
 
