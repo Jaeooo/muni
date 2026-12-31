@@ -115,6 +115,10 @@ struct ReaderView: View {
                     style: ReadingStyle(size: size, serif: serif, theme: theme, plain: plain))
                     .opacity(reader.ready ? 1 : 0)
                 if !reader.ready {
+                    // Over the book: there is no page to turn yet, but there is a way back.
+                    Color.clear.contentShape(.rect)
+                        .onTapGesture { reader.show(!reader.controls) }
+                        .accessibilityHidden(true)
                     ProgressView()
                         #if DEBUG
                         .accessibilityIdentifier("loading \(reader.check)")

@@ -110,7 +110,7 @@ struct BookPage: UIViewRepresentable {
         func turn(_ by: Int) { move(to: reader.page + by, animated: !UIAccessibility.isReduceMotionEnabled) }
 
         func move(to page: Int, animated: Bool) {
-            guard let scroll = view?.scrollView, scroll.bounds.width > 0 else { return }
+            guard reader.ready, let scroll = view?.scrollView, scroll.bounds.width > 0 else { return }
             let page = min(max(page, 0), reader.pages - 1)
             // At once, so that a second tap during the turn goes one page further.
             reader.page = page

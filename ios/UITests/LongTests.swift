@@ -44,6 +44,21 @@ final class LongTests: AppTests {
         open("긴 책")
         for number in 1...12 { keep("opening \(number)") }
         wait(for: "1 / ", timeout: 90)
+        app.terminate()
+
+        // A tap while the book is being opened turns no page: there was a page 0.
+        app.launch()
+        open("긴 책")
+        let loading = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH 'loading'")).firstMatch
+        XCTAssertTrue(loading.waitForExistence(timeout: 30))
+        tap(0.9)
+        print("A long book: tapped while loading: \(loading.exists)")
+        tap(0.1)
+        wait(for: "1 / ", timeout: 90)
+        tap(0.9)
+        wait(for: "2 / ")
+
         press("목차")
         app.buttons["5장. 강가의 아침"].tap()
         sleep(2)
