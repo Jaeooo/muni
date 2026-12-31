@@ -39,7 +39,7 @@ struct BookPage: UIViewRepresentable {
         owner.view = view
         reader.turn = { [weak owner] in owner?.turn($0) }
         reader.go = { [weak owner] in owner?.go($0) }
-        reader.jump = { [weak owner] in owner?.move(to: $0, animated: false) }
+        reader.jump = { [weak owner] in owner?.jump($0) }
         view.load(URLRequest(url: URL(string: "muni://reader/reader.html")!))
         return view
     }
@@ -80,12 +80,31 @@ struct BookPage: UIViewRepresentable {
             self.style = style
             guard let shown, shown != style else { return }
             self.shown = style
-            call("await muni.restyle(style); return true", ["style": style.values])
+            let again = shown.plain != style.plain
+            // Another look opens the book again. Not at once: SwiftUI is still drawing.
+            if again { Task { @MainActor in reader.ready = false } }
+            call("await muni.restyle(style); return true", ["style": style.values]) { [weak self] _ in
+                if again { self?.reveal() }
+            }
         }
 
         func go(_ entry: Int) {
             turning = nil
             call("muni.go(entry); return true", ["entry": entry])
+        }
+
+        /// Not by the scroll view, which would show a page far away before it is drawn.
+        func jump(_ page: Int) {
+            turning = nil
+            reader.page = page
+            call("muni.jump(page); return true", ["page": page])
+        }
+
+        /// Shows the page once it is drawn: WebKit draws it in pieces, from the left.
+        private func reveal() {
+            view?.takeSnapshot(with: nil) { [reader] _, _ in
+                withAnimation(Motion.fade) { reader.ready = true }
+            }
         }
 
         func turn(_ by: Int) { move(to: reader.page + by, animated: !UIAccessibility.isReduceMotionEnabled) }
@@ -155,6 +174,7 @@ struct BookPage: UIViewRepresentable {
                     reader.hasLook = opened["look"] as? Bool ?? false
                     shown = style
                     restyle(self.style)
+                    reveal()
                 case .failure:
                     reader.problem = String(localized: "파일을 열지 못했어요")
                 }
@@ -164,6 +184,7 @@ struct BookPage: UIViewRepresentable {
         /// iOS may take the page's memory while the app is away.
         func webViewWebContentProcessDidTerminate(_ view: WKWebView) {
             shown = nil
+            reader.ready = false
             view.reload()
         }
 
@@ -189,6 +210,8 @@ struct BookPage: UIViewRepresentable {
                     call(check) { [reader] in reader.check = (try? $0.get()) as? String ?? "no answer" }
                 }
                 #endif
+            } else if body["ready"] != nil {
+                if shown != nil { reveal() }
             } else if let starts = body["starts"] as? [Int] {
                 reader.starts = starts
             } else if let step = body["step"] as? String {

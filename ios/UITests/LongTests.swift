@@ -37,4 +37,22 @@ final class LongTests: AppTests {
         app.buttons["5장. 강가의 아침"].tap()
         XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '1 / '")))
     }
+
+    /// Pictures one after the other: a page is hidden or whole, never a part of it.
+    func testNoPartOfAPageIsShown() {
+        app.launch()
+        open("긴 책")
+        for number in 1...12 { keep("opening \(number)") }
+        wait(for: "1 / ", timeout: 90)
+        press("목차")
+        app.buttons["5장. 강가의 아침"].tap()
+        sleep(2)
+        let upright = page.label
+        XCUIDevice.shared.orientation = .landscapeLeft
+        for number in 1...8 { keep("turning \(number)") }
+        let start = Date.now
+        XCTAssertTrue(page(becomes: NSPredicate(format: "label != %@", upright)))
+        print("A long book: turned after \(Date.now.timeIntervalSince(start)) s, \(page.label)")
+        keep("turned")
+    }
 }

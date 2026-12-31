@@ -358,11 +358,14 @@ function setStyle({ size, serif, theme }: Style): void {
   root.classList.toggle('serif', serif)
 }
 
-const loaded = async (serif: boolean): Promise<void> => {
-  if (serif) await document.fonts.load('16px "Noto Serif KR Variable"', '가A').catch(() => [])
-  // The font is in many files: laying the text out asks for those that it needs.
-  void document.body.offsetHeight
-  await document.fonts.ready
+/**
+ * The font is in many files. All that the text needs come before it is laid out: one by one, each
+ * would lay out the whole book again.
+ */
+const loaded = async (serif: boolean, text: string): Promise<void> => {
+  if (!serif) return
+  const letters = [...new Set(text)].join('')
+  await document.fonts.load('16px "Noto Serif KR Variable"', letters).catch(() => [])
 }
 
 /** A book may set all its text in small letters: how much smaller than `size` most of it is. */
@@ -449,6 +452,8 @@ export async function open(
   clean(page.body, target, made ? '' : keeps ? '*' : 'svg, svg *')
   scale = 1
   setStyle(style)
+  step('fonts')
+  await loaded(style.serif, page.body.textContent!)
   step('placing')
   // Nothing to count until the new text is there.
   texts = []
@@ -463,8 +468,6 @@ export async function open(
     first.classList.add('cover')
   step('pictures')
   await Promise.all([...book().querySelectorAll('img')].map(arrived))
-  step('fonts')
-  await loaded(style.serif)
   if (keeps) {
     scale = smaller(style.size)
     setStyle(style)
@@ -523,8 +526,8 @@ export function restyle(style: Style): Promise<void> {
       await open(name, url, style, place)
       return
     }
+    await loaded(style.serif, book().textContent!)
     setStyle(style)
-    await loaded(style.serif)
     again()
   })
   styling = next.catch(() => {})
@@ -545,6 +548,12 @@ document.addEventListener('selectionchange', () => {
   // The tap that lets go of a selection comes after the selection is gone.
   selected = getSelection()?.isCollapsed === false ? Infinity : selected && Date.now()
 })
+
+/** Straight to a page, from the slider. The page draws it before it moves there. */
+export const jump = (page: number): void => {
+  untouched = false
+  show(page)
+}
 
 /** The app turns to a page: its place at once, for a screen turned on its side on the way there. */
 export function turning(page: number): void {
@@ -599,5 +608,6 @@ addEventListener('scroll', () => {
 new ResizeObserver(() => {
   if (!texts.length) return
   again()
+  post({ ready: true })
   step(`again ${place.pages} pages`)
 }).observe(document.documentElement)

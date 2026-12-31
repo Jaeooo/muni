@@ -24,6 +24,8 @@ final class Reader {
 
     var page = 0
     var pages = 0
+    /// The page is drawn. Until then, and while a turned screen is laid out again, it is hidden.
+    var ready = false
     var contents: [Entry] = []
     /// The page that each entry of the contents is on.
     var starts: [Int] = []
@@ -111,7 +113,8 @@ struct ReaderView: View {
                 BookPage(
                     book: book, shelf: shelf, reader: reader,
                     style: ReadingStyle(size: size, serif: serif, theme: theme, plain: plain))
-                if reader.pages == 0 {
+                    .opacity(reader.ready ? 1 : 0)
+                if !reader.ready {
                     ProgressView()
                         #if DEBUG
                         .accessibilityIdentifier("loading \(reader.check)")
@@ -124,10 +127,19 @@ struct ReaderView: View {
             if (reader.controls && panel == nil) || reader.problem != nil { bar.transition(.opacity) }
         }
         .overlay(alignment: .bottom) {
-            if reader.pages > 0 { pages }
+            if reader.pages > 0 && (reader.ready || book.kind == "pdf") { pages }
         }
         .overlay { panels }
-        .onGeometryChange(for: Room.self) { Room($0) } action: { room = $0 }
+        .onGeometryChange(for: Room.self) { Room($0) } action: { new in
+            if new != room && reader.ready { reader.ready = false }
+            room = new
+        }
+        // Should the page not tell that it is laid out again.
+        .task(id: reader.ready) {
+            guard !reader.ready, reader.pages > 0 else { return }
+            try? await Task.sleep(for: .seconds(5))
+            if !Task.isCancelled { reader.ready = true }
+        }
         // Always, so that the room for the page does not change with the controls.
         .statusBarHidden()
         .persistentSystemOverlays(reader.controls ? .automatic : .hidden)
