@@ -112,9 +112,13 @@ svg {
   object-fit: contain;
   break-inside: avoid;
 }
-img.cover {
+/* From side to side, over the margins of the text; whatever a book says of its pictures. */
+#book img.cover {
   display: block;
-  width: 100%;
+  width: 100vw;
+  max-width: none;
+  margin: 0 calc(-1 * max(var(--side), env(safe-area-inset-right, 0px))) 0
+    calc(-1 * max(var(--side), env(safe-area-inset-left, 0px)));
   max-height: none;
   height: calc(100vh - var(--top) - var(--bottom) - 4px);
 }

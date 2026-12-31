@@ -88,6 +88,13 @@ async function main() {
   assert.equal(await run('document.title'), '')
   assert.equal(await run(`document.querySelectorAll('script,body style').length`), 0)
   assert.ok(await run(`document.querySelector('img').naturalWidth === 2`), 'the cover is drawn')
+  assert.deepEqual(
+    await run(
+      `(({ left, width }) => [left, width])(document.querySelector('img.cover').getBoundingClientRect())`
+    ),
+    [0, await run('innerWidth')],
+    'the cover goes from side to side'
+  )
   await run('muni.go(0)')
   assert.equal((await now()).page, 1)
   await shot('epub-light')
