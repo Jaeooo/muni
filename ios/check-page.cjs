@@ -308,6 +308,17 @@ async function main() {
     if (!mark) assert.equal(await css('h1', 'font-size'), cell)
   }
 
+  // A section of the book that has the name of ours keeps the room above its heading.
+  writeFileSync(
+    join(samples, 'look.epub'),
+    await epub(1, 1, '/* muni-book */h1 { margin: 40px 0 0 }', {
+      page: () =>
+        '<html xmlns="http://www.w3.org/1999/xhtml"><head><title/><link rel="stylesheet" href="../book.css"/></head><body><section class="chapter"><h1>1장</h1><p>글</p></section></body></html>'
+    })
+  )
+  await open('look.epub')
+  assert.equal(await css('h1', 'margin-top'), '40px')
+
   // The looks of two chapters, each for itself, with the reader's font, sizes and ground.
   const [one, two] = ['#muni-chapter-1', '#muni-chapter-2']
   const serif = { ...STYLE, serif: true }

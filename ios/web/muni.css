@@ -9,7 +9,8 @@ h6 {
   font-weight: 600;
 }
 #book > :first-child,
-section.chapter > :first-child {
+/* Not a section of the book itself, which may have the same name and sets its own headings. */
+#book > .chapter > :first-child {
   margin-top: 0;
 }
 h1 {
