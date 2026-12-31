@@ -378,6 +378,15 @@ async function main() {
   await run(`muni.restyle(${JSON.stringify(serif)})`)
   assert.deepEqual(await now(), second)
 
+  await open('셈이 있는 책.epub', serif)
+  for (const size of [14, 18, 30]) {
+    await run(`muni.restyle(${JSON.stringify({ ...serif, size })})`)
+    checked += await whole()
+    assert.match(await run(`(() => {${cutLines}})()`), / 0 alone$/)
+  }
+  await run(`muni.restyle(${JSON.stringify(serif)})`)
+  await shot('calculations')
+
   console.log(`${checked} lines, none cut`)
 
   const start = Date.now()

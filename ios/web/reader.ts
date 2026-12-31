@@ -260,10 +260,32 @@ const sizeOf = (element: Element): number => parseFloat(getComputedStyle(element
 /** The sizes that a book gives to a table or a formula itself. */
 const ownSizes = new WeakMap<Element, string>()
 
+/**
+ * WebKit cuts a grid or a row of boxes in two at the end of a page, through its letters, and leaves
+ * a heading there alone, whatever the book says. reader.css keeps both together by these classes.
+ */
+function hold(): void {
+  for (const element of book().querySelectorAll(':not(svg *, math, math *)')) {
+    const style = getComputedStyle(element)
+    if (/^(grid|flex)$/.test(style.display)) element.classList.add('whole')
+    // shortcut: a heading with a ground or padding below may still end a page; needs a box around it.
+    if (
+      style.breakAfter === 'avoid' &&
+      style.display === 'block' &&
+      style.backgroundColor === 'rgba(0, 0, 0, 0)' &&
+      !parseFloat(style.paddingBottom) &&
+      getComputedStyle(element, '::after').content === 'none'
+    )
+      element.classList.add('held')
+  }
+}
+
 /** Formulas do not break into lines: they, and the tables they are in, shrink to the page. */
 function fit(): void {
   const tables = [...book().querySelectorAll('table')]
   const formulas = [...book().querySelectorAll<HTMLElement>('math')]
+  const whole = [...book().querySelectorAll<HTMLElement>('.whole')]
+  for (const { style } of whole) style.display = ''
   for (const element of [...tables, ...formulas]) {
     const { style } = element
     if (!ownSizes.has(element)) ownSizes.set(element, style.fontSize)
@@ -299,6 +321,11 @@ function fit(): void {
   // Down to letters of 9 pixels.
   const size = parseFloat(root.getPropertyValue('--size'))
   shrink(formulas, formulaWidth, 1, Math.min(0.4, 9 / size))
+  // Longer than a page, it has to break somewhere: its parts go below each other.
+  const { paddingTop, paddingBottom } = getComputedStyle(document.documentElement)
+  const room = innerHeight - parseFloat(paddingTop) - parseFloat(paddingBottom)
+  const long = whole.filter((element) => element.offsetHeight > room)
+  for (const { style } of long) style.display = 'block'
   root.columnWidth = ''
 }
 
@@ -443,6 +470,7 @@ export async function open(
     setStyle(style)
   }
   step('fitting')
+  hold()
   fit()
   step('contents')
 

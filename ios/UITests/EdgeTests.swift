@@ -25,6 +25,38 @@ final class EdgeTests: AppTests {
         }
     }
 
+    /// WebKit cuts grids and leaves headings alone; the page has to stop both. The answer also tells
+    /// what WebKit does without that, or the book would prove nothing.
+    func testNothingIsCutAtTheEndOfAPage() throws {
+        let check = try String(contentsOf: folder.appending(path: "cut-lines.js"), encoding: .utf8)
+        app.launchEnvironment["CHECK"] = """
+            const check = () => { \(check) }
+            const now = check()
+            const bare = document.createElement('style')
+            bare.textContent = ':root #book .whole, :root #book .held { break-inside: auto !important } :root #book .held::after { display: none }'
+            document.head.append(bare)
+            const before = check()
+            bare.remove()
+            return now + ' | without: ' + before
+            """
+        let first = app.launchArguments
+        for size in ["14", "18", "30"] {
+            app.launchArguments = first + ["-size", size]
+            app.launch()
+            open("셈이 있는 책")
+            wait(for: "1 / ")
+            _ = page(becomes: NSPredicate(format: "value CONTAINS 'without'"))
+            let seen = page.value as? String ?? "no answer"
+            print("At the end of a page, \(size): \(page.label) \(seen)")
+            for _ in 1...4 { tap(0.9) }
+            sleep(1)
+            keep("calculations \(size)")
+            let parts = seen.components(separatedBy: " | without: ")
+            XCTAssertTrue(parts[0].hasPrefix("0 of ") && parts[0].hasSuffix(" 0 alone"), seen)
+            XCTAssertFalse(parts.last!.hasPrefix("0 of "), "nothing to cut: \(seen)")
+        }
+    }
+
     private func expectWholeLines() {
         let whole = page(becomes: NSPredicate(format: "value BEGINSWITH '0 of '"))
         XCTAssertTrue(whole, "\(page.value ?? "no page")")

@@ -97,6 +97,34 @@ const styled = () =>
       '</body></html>'
   })
 
+/** Calculations in a grid and headings inside a paragraph, some of which come at the end of a page. */
+const calculations = () =>
+  epub(
+    2,
+    0,
+    `/* muni-book */
+p { margin: 0 }
+.calc { display: grid; grid-template-columns: fit-content(40%) minmax(0, 1fr); align-items: baseline; gap: .9em 1em; margin: 1em 0 }
+.calc dt, .calc dd { break-inside: avoid }
+.calc dd { display: grid; gap: .25em; margin: 0 }
+.step b:first-child { display: block; break-after: avoid }`,
+    {
+      page: (i) =>
+        '<?xml version="1.0"?><html xmlns="http://www.w3.org/1999/xhtml"><head><title/><link href="../book.css" rel="stylesheet"/></head><body>' +
+        `<h1>${i + 1}장. 셈</h1>` +
+        Array.from({ length: 40 }, (_, n) => {
+          const row = (name) =>
+            `<dt>${name}</dt><dd><span>= 480 × ${n + 2}</span><span>= ${480 * (n + 2)}</span></dd>`
+          return (
+            (n % 5 ? '' : `<h2>${n / 5 + 1}절</h2>`) +
+            `<p>${SENTENCES.slice(0, 1 + (n % 4)).join(' ')}</p><dl class="calc">${row('종이')}${row('나뭇잎')}${n % 3 ? row('강') : ''}</dl><p class="step"><b>답</b>${SENTENCES[n % 5]} ${SENTENCES[(n + 1) % 5]}</p>`
+          )
+        }).join('') +
+        // Longer than a page.
+        `<dl class="calc">${Array.from({ length: 20 }, (_, n) => `<dt>${n + 1}일</dt><dd><span>= ${n} + 1</span><span>= ${n + 1}</span></dd>`).join('')}</dl></body></html>`
+    }
+  )
+
 const markdown = `# 읽기 좋은 문서
 
 ${paragraph(1)}
@@ -156,6 +184,7 @@ async function write(folder) {
     Array.from({ length: 60 }, (_, n) => `${n + 1}. ${SENTENCES[n % 5]}`).join('\n')
   )
   put('서식 있는 책.epub', await styled())
+  put('셈이 있는 책.epub', await calculations())
   put('알파.pdf', pdf(5))
   put('긴 책.epub', await epub(40, 120))
   put('깨진 책.epub', 'not a book')

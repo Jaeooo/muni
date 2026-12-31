@@ -77,6 +77,20 @@ h6 {
   break-after: avoid;
   break-inside: avoid;
 }
+/* What WebKit would cut or leave alone at the end of a page: see `hold` in reader.ts. */
+#book .whole {
+  break-inside: avoid !important;
+}
+#book .held {
+  break-inside: avoid !important;
+}
+/* Room for two lines of what follows, which moves up into it. */
+#book .held::after {
+  content: '';
+  display: block;
+  height: 3.5em;
+  margin-bottom: -3.5em;
+}
 p.line {
   margin: 0;
   white-space: pre-wrap;

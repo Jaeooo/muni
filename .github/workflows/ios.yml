@@ -44,7 +44,7 @@ jobs:
           sleep 45
           set -o pipefail
           xcodebuild test -project ios/Muni.xcodeproj -scheme Muni -only-testing:UITests/${{ matrix.tests }} -destination "id=$phone" \
-            -resultBundlePath ios/build/result.xcresult CODE_SIGNING_ALLOWED=NO | tee ios/build/xcode.log | grep -E "error:|warning: .*ios/|Test Case|A long book|\*\*"
+            -resultBundlePath ios/build/result.xcresult CODE_SIGNING_ALLOWED=NO | tee ios/build/xcode.log | grep -E "error:|warning: .*ios/|Test Case|A long book|At the end of a page|\*\*"
       - name: Take the pictures out
         if: always()
         run: xcrun xcresulttool export attachments --path ios/build/result.xcresult --output-path ios/build/pictures
