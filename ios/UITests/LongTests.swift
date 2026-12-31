@@ -38,6 +38,21 @@ final class LongTests: AppTests {
         XCTAssertTrue(page(becomes: NSPredicate(format: "NOT label BEGINSWITH '1 / '")))
     }
 
+    /// How long a long book takes to come, without a look at the app meanwhile: that slows it down.
+    func testHowLongALongBookTakes() {
+        for (name, check) in [
+            ("all of it", ""),
+            ("three chapters drawn", "document.querySelectorAll('#book > .chapter').forEach((c, i) => { if (i > 2) c.style.visibility = 'hidden' }); return 'hidden '"),
+        ] {
+            app.launchEnvironment["CHECK"] = check.isEmpty ? nil : check
+            app.launch()
+            open("긴 책")
+            sleep(40)
+            print("A long book: \(name): \(page.exists ? page.label : "no page") \(page.value ?? "")")
+            app.terminate()
+        }
+    }
+
     /// Pictures one after the other: a page is hidden or whole, never a part of it.
     func testNoPartOfAPageIsShown() {
         app.launch()

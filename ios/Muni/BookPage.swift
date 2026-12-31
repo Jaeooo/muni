@@ -64,6 +64,10 @@ struct BookPage: UIViewRepresentable {
         /// The style that the page has; nil until the book is open.
         private var shown: ReadingStyle?
         weak var view: WKWebView?
+        #if DEBUG
+        /// For the UI test: how long a book takes to come.
+        private let began = Date.now
+        #endif
         /// The page that a tap is turning to. What the page tells on the way there is not a place.
         private var turning: (page: Int, until: Date)?
 
@@ -102,7 +106,13 @@ struct BookPage: UIViewRepresentable {
 
         /// Shows the page once it is drawn: WebKit draws it in pieces, from the left.
         private func reveal() {
-            view?.takeSnapshot(with: nil) { [reader] _, _ in
+            #if DEBUG
+            reader.check += "opened \(Int(Date.now.timeIntervalSince(began) * 1000)) "
+            #endif
+            view?.takeSnapshot(with: nil) { [weak self, reader] _, _ in
+                #if DEBUG
+                if let self { reader.check += "shown \(Int(Date.now.timeIntervalSince(self.began) * 1000)) " }
+                #endif
                 withAnimation(Motion.fade) { reader.ready = true }
             }
         }
